@@ -51,12 +51,13 @@ type recoveryPointer struct {
 var localUsername = regexpUsername()
 
 const (
-	aptCommandTimeout     = 15 * time.Minute
-	serviceCommandTimeout = 45 * time.Second
-	certbotCommandTimeout = 15 * time.Minute
-	fail2banJailPath      = "/etc/fail2ban/jail.d/90-sindri-sshd.local"
-	fail2banReadyAttempts = 20
-	fail2banReadyInterval = 500 * time.Millisecond
+	aptCommandTimeout          = 15 * time.Minute
+	makeReadyAptCommandTimeout = 2 * time.Hour
+	serviceCommandTimeout      = 45 * time.Second
+	certbotCommandTimeout      = 15 * time.Minute
+	fail2banJailPath           = "/etc/fail2ban/jail.d/90-sindri-sshd.local"
+	fail2banReadyAttempts      = 20
+	fail2banReadyInterval      = 500 * time.Millisecond
 )
 
 var aptEnvironment = map[string]string{
@@ -69,8 +70,12 @@ var aptEnvironment = map[string]string{
 var resolverRetryEnvironment = map[string]string{"RES_OPTIONS": "attempts:5 timeout:2"}
 
 func runApt(ctx core.Context, args ...string) adapters.CommandResult {
+	return runAptWithTimeout(ctx, aptCommandTimeout, args...)
+}
+
+func runAptWithTimeout(ctx core.Context, timeout time.Duration, args ...string) adapters.CommandResult {
 	args = append([]string{"-o", "DPkg::Lock::Timeout=120"}, args...)
-	return adapters.RunWithEnvTimeout(ctx, aptEnvironment, aptCommandTimeout, "apt-get", args...)
+	return adapters.RunWithEnvTimeout(ctx, aptEnvironment, timeout, "apt-get", args...)
 }
 
 func runSystemctl(ctx core.Context, args ...string) adapters.CommandResult {
@@ -119,7 +124,7 @@ func makeReady(ctx core.Context, _ core.Request, _ map[string]interface{}) core.
 		{"autoclean", []string{"autoclean"}},
 	}
 	for _, command := range commands {
-		run := runApt(ctx, command.args...)
+		run := runAptWithTimeout(ctx, makeReadyAptCommandTimeout, command.args...)
 		if run.ExitCode != 0 {
 			return commandFailed("MAKE_READY_FAILED", command.step, run)
 		}

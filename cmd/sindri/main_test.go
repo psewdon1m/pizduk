@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"sindri/internal/core"
 )
@@ -206,6 +207,23 @@ func TestFramedOutputStaysPlainWithoutTerminalColor(t *testing.T) {
 	want := outputSeparator + "\nReady\n" + outputSeparator + "\n"
 	if got := output.String(); got != want || strings.Contains(got, "\x1b[") {
 		t.Fatalf("plain framed output = %q, want %q", got, want)
+	}
+}
+
+func TestLiveCommandOutputStaysAboveBottomProgressLine(t *testing.T) {
+	var output bytes.Buffer
+	display := newLiveProgress(&output, "system.make_ready", false)
+	display.Draw()
+	display.Update(3, 2*time.Second)
+	_, _ = display.Write([]byte("Get:1 package index\n"))
+	display.Finish()
+
+	text := output.String()
+	if !strings.Contains(text, "\r\033[2KGet:1 package index\n\r\033[2K[") {
+		t.Fatalf("live output was not followed by a redrawn bottom progress line: %q", text)
+	}
+	if !strings.HasSuffix(text, "\r\033[2K") {
+		t.Fatalf("finished progress line was not cleared before the result: %q", text)
 	}
 }
 

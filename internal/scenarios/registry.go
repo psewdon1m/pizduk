@@ -487,6 +487,9 @@ func certificateNew(ctx core.Context, req core.Request, inputs map[string]interf
 	if failure := requireUbuntuRoot(ctx, "CERTIFICATE_PRECHECK_FAILED"); failure != nil {
 		return *failure
 	}
+	if certificateFilesPresent(ctx.Env, domain) {
+		return success("Certificate already exists", false, map[string]interface{}{"certificate": domain})
+	}
 	if adapters.CommandExists("nginx") && runSystemctl(ctx, "is-active", "--quiet", "nginx").ExitCode == 0 {
 		return core.Result{Status: core.StatusFailed, Error: &core.ErrorInfo{Code: "NGINX_ACTIVE", Message: "Standalone certificate issuance requires port 80; run sindri nginx stop first"}, Steps: failedSteps(steps, "precheck"), ExitCode: core.ExitPrecheckFailed}
 	}
@@ -513,7 +516,7 @@ func certificateNew(ctx core.Context, req core.Request, inputs map[string]interf
 			return managedStateFailure(err)
 		}
 	}
-	run := runCertbot(ctx, "certonly", "--standalone", "--non-interactive", "--agree-tos", "--register-unsafely-without-email", "-d", domain)
+	run := runCertbot(ctx, "certonly", "--standalone", "--non-interactive", "--keep-until-expiring", "--agree-tos", "--register-unsafely-without-email", "--cert-name", domain, "-d", domain)
 	if run.ExitCode != 0 {
 		return core.Result{Status: core.StatusFailed, Error: &core.ErrorInfo{Code: "CERTBOT_FAILED", Message: strings.TrimSpace(run.Stderr)}, Steps: failedSteps(steps, "issue"), ExitCode: core.ExitGeneralFailure}
 	}
@@ -523,6 +526,16 @@ func certificateNew(ctx core.Context, req core.Request, inputs map[string]interf
 		}
 	}
 	return success("Certificate issued", true, map[string]interface{}{"certificate": domain})
+}
+
+func certificateFilesPresent(env core.Environment, domain string) bool {
+	for _, name := range []string{"fullchain.pem", "privkey.pem"} {
+		info, err := os.Stat(hostPath(env, filepath.Join("/etc/letsencrypt/live", domain, name)))
+		if err != nil || info.IsDir() {
+			return false
+		}
+	}
+	return true
 }
 
 func certificateIssueSteps() []core.StepSpec {

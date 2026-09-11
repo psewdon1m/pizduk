@@ -12,8 +12,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"sindri/internal/adapters"
 	"sindri/internal/core"
 	"sindri/internal/machine"
 	"sindri/internal/scenarios"
@@ -324,11 +326,18 @@ func promptApproval(w io.Writer, reader *bufio.Reader, scenario core.Scenario, r
 }
 
 func executeCLI(ctx context.Context, registry *core.Registry, env core.Environment, scenario core.Scenario, req core.Request, interactive bool, color bool) core.Result {
-	showProgress := interactive && !scenario.ReadOnly && !scenario.Interactive && !req.Test &&
+	streamCommands := !scenario.ReadOnly && !scenario.Interactive && !req.Test &&
 		(scenario.Risk != core.RiskDangerous || req.Approval != nil)
+	showProgress := interactive && streamCommands
 	if !showProgress {
+		if streamCommands {
+			ctx = adapters.WithCommandOutput(ctx, os.Stderr)
+		}
 		return core.Execute(ctx, registry, env, req)
 	}
+	display := newLiveProgress(os.Stderr, scenario.ID, color)
+	display.Draw()
+	ctx = adapters.WithCommandOutput(ctx, display)
 	resultChannel := make(chan core.Result, 1)
 	go func() {
 		resultChannel <- core.Execute(ctx, registry, env, req)
@@ -340,16 +349,68 @@ func executeCLI(ctx context.Context, registry *core.Registry, env core.Environme
 	for {
 		select {
 		case result := <-resultChannel:
-			fmt.Fprint(os.Stderr, "\r\033[2K")
-			if color {
-				fmt.Fprint(os.Stderr, ansiReset)
-			}
+			display.Finish()
 			return result
 		case <-ticker.C:
-			renderProgress(os.Stderr, scenario.ID, frame, time.Since(started), color)
+			display.Update(frame, time.Since(started))
 			frame++
 		}
 	}
+}
+
+type liveProgress struct {
+	mu      sync.Mutex
+	writer  io.Writer
+	action  string
+	color   bool
+	frame   int
+	elapsed time.Duration
+	active  bool
+}
+
+func newLiveProgress(writer io.Writer, action string, color bool) *liveProgress {
+	return &liveProgress{writer: writer, action: action, color: color}
+}
+
+func (p *liveProgress) Draw() {
+	p.Update(0, 0)
+}
+
+func (p *liveProgress) Update(frame int, elapsed time.Duration) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.frame = frame
+	p.elapsed = elapsed
+	p.active = true
+	renderProgress(p.writer, p.action, p.frame, p.elapsed, p.color)
+}
+
+func (p *liveProgress) Write(data []byte) (int, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.active {
+		fmt.Fprint(p.writer, "\r\033[2K")
+	}
+	_, _ = p.writer.Write(data)
+	if len(data) == 0 || data[len(data)-1] != '\n' {
+		fmt.Fprintln(p.writer)
+	}
+	if p.active {
+		renderProgress(p.writer, p.action, p.frame, p.elapsed, p.color)
+	}
+	return len(data), nil
+}
+
+func (p *liveProgress) Finish() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.active {
+		fmt.Fprint(p.writer, "\r\033[2K")
+	}
+	if p.color {
+		fmt.Fprint(p.writer, ansiReset)
+	}
+	p.active = false
 }
 
 func renderProgress(w io.Writer, action string, frame int, elapsed time.Duration, color bool) {

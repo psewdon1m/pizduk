@@ -9,10 +9,11 @@ sindri update
 Sindri manages only its own release lifecycle. Agent Node installation,
 updates, repair and removal are handled by Agent Node's installer.
 
-CLI commands prompt for omitted required values. Mutating commands display a
-single fixed progress line, and dangerous commands require an explicit
-interactive confirmation. Scripts and agents should use `sindri machine` for
-JSON requests and responses.
+CLI commands prompt for omitted required values. Mutating commands stream child
+command output above a single fixed bottom progress line. The progress line is
+cleared before the final framed result is printed at the bottom. Dangerous
+commands require an explicit interactive confirmation. Scripts and agents
+should use `sindri machine` for JSON requests and responses.
 
 Human CLI responses are enclosed by separators. Interactive terminals use
 true-color status highlighting: `#62FF8C` for successful states, `#F83D3D` for
@@ -41,6 +42,9 @@ present. Machine-mode JSON never contains terminal formatting.
 `make_it_ready` and `mir` also install Fail2ban, configure an SSH jail for the
 ports declared by OpenSSH, validate the configuration, and enable the service.
 They install `nano` for the interactive `sindri nginx conf` editor as well.
+APT commands run by this full-system preparation workflow have a two-hour
+per-command limit so large distribution upgrades are not interrupted by the
+short timeout used for ordinary package operations.
 Sindri writes its override to
 `/etc/fail2ban/jail.d/90-sindri-sshd.local` with the `systemd` backend, a
 10-minute observation window, five retries, and a one-hour ban.
@@ -193,9 +197,12 @@ and the Sindri Certbot renewal hooks. Let's Encrypt certificates under
 each certificate it prints the name, X.509 issuance date and time, and the
 absolute paths to `fullchain.pem` and `privkey.pem`.
 
-`cert new` installs Certbot automatically when it is absent. Certificate
+`cert new` is idempotent: when both certificate and private-key files already
+exist for the requested name, it returns success without contacting Let's
+Encrypt. Otherwise it installs Certbot automatically when absent. Certificate
 issuance uses standalone HTTP-01 and therefore requires port 80 to be free;
 stop Nginx before issuing the certificate. Before changing packages or calling
 Certbot, Sindri retries DNS resolution for the requested domain and Let's
-Encrypt, then validates the ACME HTTPS directory. Certbot and APT receive
-`RES_OPTIONS="attempts:5 timeout:2"` automatically.
+Encrypt, then validates the ACME HTTPS directory. Certbot is called with an
+explicit certificate name and keep-until-expiring behavior. Certbot and APT
+receive `RES_OPTIONS="attempts:5 timeout:2"` automatically.

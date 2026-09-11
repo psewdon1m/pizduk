@@ -5,10 +5,12 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -18,6 +20,73 @@ type CommandResult struct {
 	Stderr   string   `json:"stderr"`
 	ExitCode int      `json:"exit_code"`
 	TimedOut bool     `json:"timed_out,omitempty"`
+}
+
+type commandOutputContextKey struct{}
+
+type synchronizedCommandOutput struct {
+	mu     sync.Mutex
+	writer io.Writer
+}
+
+func (w *synchronizedCommandOutput) Write(data []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	_, _ = w.writer.Write(data)
+	return len(data), nil
+}
+
+// WithCommandOutput forwards command stdout and stderr to writer while keeping
+// the captured CommandResult intact. Machine-mode callers deliberately do not
+// attach a writer, so their JSON protocol remains free of command output.
+func WithCommandOutput(ctx context.Context, writer io.Writer) context.Context {
+	if writer == nil {
+		return ctx
+	}
+	output := &synchronizedCommandOutput{writer: writer}
+	return context.WithValue(ctx, commandOutputContextKey{}, io.Writer(output))
+}
+
+func commandOutput(ctx context.Context) io.Writer {
+	output, _ := ctx.Value(commandOutputContextKey{}).(io.Writer)
+	return output
+}
+
+type lineForwarder struct {
+	destination io.Writer
+	pending     []byte
+	lastCR      bool
+}
+
+func (w *lineForwarder) Write(data []byte) (int, error) {
+	for _, value := range data {
+		switch value {
+		case '\r':
+			w.flushLine()
+			w.lastCR = true
+		case '\n':
+			if !w.lastCR {
+				w.flushLine()
+			}
+			w.lastCR = false
+		default:
+			w.lastCR = false
+			w.pending = append(w.pending, value)
+		}
+	}
+	return len(data), nil
+}
+
+func (w *lineForwarder) Flush() {
+	if len(w.pending) > 0 {
+		w.flushLine()
+	}
+}
+
+func (w *lineForwarder) flushLine() {
+	line := append(append([]byte(nil), w.pending...), '\n')
+	_, _ = w.destination.Write(line)
+	w.pending = w.pending[:0]
 }
 
 func Run(ctx context.Context, name string, args ...string) CommandResult {
@@ -90,12 +159,25 @@ func run(parent context.Context, input string, extraEnv map[string]string, timeo
 	}
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
+	var liveStdout *lineForwarder
+	var liveStderr *lineForwarder
+	if output := commandOutput(ctx); output != nil {
+		liveStdout = &lineForwarder{destination: output}
+		liveStderr = &lineForwarder{destination: output}
+		cmd.Stdout = io.MultiWriter(&stdout, liveStdout)
+		cmd.Stderr = io.MultiWriter(&stderr, liveStderr)
+	} else {
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+	}
 	if input != "" {
 		cmd.Stdin = strings.NewReader(input)
 	}
 	err := cmd.Run()
+	if liveStdout != nil {
+		liveStdout.Flush()
+		liveStderr.Flush()
+	}
 	code := 0
 	timedOut := errors.Is(ctx.Err(), context.DeadlineExceeded)
 	if err != nil {

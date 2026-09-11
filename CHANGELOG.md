@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Stream child-command output above the fixed bottom CLI progress line and
+  clear that line before printing the final result.
+- Allow up to two hours per APT command during `make_it_ready` and `mir` so a
+  progressing full-system upgrade is not killed by the ordinary 15-minute
+  package-operation timeout.
+- Make repeated `cert new` calls idempotent for an existing certificate and
+  explicitly tell Certbot to keep matching certificates until renewal is due.
+
 ## 1.3.2 - 2026-09-04
 
 - Add `sindri cert status` to list Let's Encrypt certificates with their X.509

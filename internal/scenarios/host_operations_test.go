@@ -348,7 +348,7 @@ func TestCertificateCopyRepairsPrivateKeyModeAndTracksFiles(t *testing.T) {
 	}
 }
 
-func TestCertificateNewInstallsCertbotAfterConnectivityPreflight(t *testing.T) {
+func TestCertificateNewInstallsCertbotAndRepeatIsIdempotent(t *testing.T) {
 	if runtime.GOOS != "linux" || os.Geteuid() != 0 {
 		t.Skip("certificate issuance adapter test requires root Linux")
 	}
@@ -363,6 +363,7 @@ for argument in "$@"; do
   if [ "$previous" = "-d" ]; then domain=$argument; fi
   previous=$argument
 done
+printf '%s\n' "$*" >>"${FAKE_STATE_DIR:?}/certbot-calls"
 target="${FAKE_HOST_ROOT:?}/etc/letsencrypt/live/$domain"
 /bin/mkdir -p "$target"
 printf fullchain >"$target/fullchain.pem"
@@ -391,12 +392,19 @@ exit 0
 	t.Setenv("FAKE_HOST_ROOT", env.HostRoot)
 	t.Setenv("FAKE_STATE_DIR", state)
 	originalCheck := acmeConnectivityCheck
-	acmeConnectivityCheck = func(core.Context, string) (string, error) { return "", nil }
+	connectivityCalls := 0
+	acmeConnectivityCheck = func(core.Context, string) (string, error) {
+		connectivityCalls++
+		return "", nil
+	}
 	t.Cleanup(func() { acmeConnectivityCheck = originalCheck })
 
 	ctx := core.Context{Context: context.Background(), Env: env}
 	result := certificateNew(ctx, core.Request{}, map[string]interface{}{"domain": "service.example.test"})
 	assertResult(t, "certificate issue", result, core.StatusSuccess)
+	if !result.Changed {
+		t.Fatal("first certificate issue did not report a change")
+	}
 	resources := loadManaged(env)
 	if !containsString(resources.Packages, "certbot") {
 		t.Fatalf("Certbot package was not tracked: %#v", resources)
@@ -404,6 +412,26 @@ exit 0
 	options, err := os.ReadFile(filepath.Join(state, "certbot-res-options"))
 	if err != nil || string(options) != "attempts:5 timeout:2\n" {
 		t.Fatalf("Certbot resolver retries were not applied: %q, %v", options, err)
+	}
+	second := certificateNew(ctx, core.Request{}, map[string]interface{}{"domain": "service.example.test"})
+	assertResult(t, "repeat certificate issue", second, core.StatusSuccess)
+	if second.Changed || second.Message != "Certificate already exists" {
+		t.Fatalf("repeat certificate issue was not idempotent: %#v", second)
+	}
+	if connectivityCalls != 1 {
+		t.Fatalf("connectivity preflight calls = %d, want 1", connectivityCalls)
+	}
+	certbotCalls, err := os.ReadFile(filepath.Join(state, "certbot-calls"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := strings.Count(strings.TrimSpace(string(certbotCalls)), "\n") + 1; lines != 1 {
+		t.Fatalf("Certbot invocation count = %d, want 1: %q", lines, certbotCalls)
+	}
+	for _, option := range []string{"--keep-until-expiring", "--cert-name service.example.test"} {
+		if !strings.Contains(string(certbotCalls), option) {
+			t.Fatalf("Certbot invocation is missing %q: %q", option, certbotCalls)
+		}
 	}
 }
 

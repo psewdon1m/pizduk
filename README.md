@@ -92,7 +92,8 @@ sindri cert new example.com
 ```
 
 When a required CLI argument is omitted, Sindri asks for it in the terminal.
-Mutating commands show progress on one fixed bottom line and dangerous commands
+Mutating commands stream their command output above one fixed bottom progress
+line, then print the final result after that line is cleared. Dangerous commands
 ask for an explicit confirmation. JSON responses are emitted only by
 `sindri machine`. Human CLI responses are framed with separators and use
 TTY-only true-color status highlighting; `NO_COLOR` disables ANSI colors.
