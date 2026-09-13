@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.3 - 2026-09-14
+
 - Stream child-command output above the fixed bottom CLI progress line and
   clear that line before printing the final result.
 - Allow up to two hours per APT command during `make_it_ready` and `mir` so a
@@ -9,6 +11,8 @@
   package-operation timeout.
 - Make repeated `cert new` calls idempotent for an existing certificate and
   explicitly tell Certbot to keep matching certificates until renewal is due.
+- Group `sindri help` commands by their top-level path and color the groups as
+  a continuous terminal rainbow.
 
 ## 1.3.2 - 2026-09-04
 
