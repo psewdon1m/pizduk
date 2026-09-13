@@ -52,7 +52,7 @@ func main() {
 	args, testMode := stripGlobalFlags(os.Args[1:])
 	if len(args) == 0 {
 		printFramed(os.Stdout, stdoutColor, func(w io.Writer) {
-			printHelp(w, registry)
+			printHelpWithColor(w, registry, stdoutColor)
 		})
 		os.Exit(core.ExitSuccess)
 	}
@@ -65,7 +65,7 @@ func main() {
 	if args[0] == "help" {
 		printFramed(os.Stdout, stdoutColor, func(w io.Writer) {
 			if len(args) == 1 {
-				printHelp(w, registry)
+				printHelpWithColor(w, registry, stdoutColor)
 			} else {
 				printCommandHelp(w, registry, args[1:])
 			}
@@ -77,7 +77,7 @@ func main() {
 	if !ok {
 		printFramed(os.Stderr, stderrColor, func(w io.Writer) {
 			fmt.Fprintf(w, "%s\n\n", colorize(stderrColor, toneBad, "Invalid command: "+strings.Join(args, " ")))
-			printHelp(w, registry)
+			printHelpWithColor(w, registry, stderrColor)
 		})
 		os.Exit(core.ExitInvalidCommand)
 	}
@@ -447,6 +447,10 @@ func stripGlobalFlags(args []string) ([]string, bool) {
 }
 
 func printHelp(w io.Writer, registry *core.Registry) {
+	printHelpWithColor(w, registry, false)
+}
+
+func printHelpWithColor(w io.Writer, registry *core.Registry, color bool) {
 	fmt.Fprintln(w, "Sindri - system CLI assistant for Ubuntu Server")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Usage:")
@@ -458,17 +462,64 @@ func printHelp(w io.Writer, registry *core.Registry) {
 	sort.Slice(items, func(i, j int) bool {
 		return strings.Join(items[i].CLIPath, " ") < strings.Join(items[j].CLIPath, " ")
 	})
+	groups := make(map[string][]core.Scenario)
+	groupNames := make([]string, 0)
 	for _, item := range items {
 		if len(item.CLIPath) == 0 {
 			continue
 		}
-		fmt.Fprintf(w, "  %-28s %-10s %s\n", strings.Join(item.CLIPath, " "), item.Risk, item.Title)
-		if len(item.CLIAliases) > 0 {
-			fmt.Fprintf(w, "    aliases: %s\n", strings.Join(formatCLIPaths(item.CLIAliases), ", "))
+		group := item.CLIPath[0]
+		if _, exists := groups[group]; !exists {
+			groupNames = append(groupNames, group)
+		}
+		groups[group] = append(groups[group], item)
+	}
+	sort.Strings(groupNames)
+	for index, group := range groupNames {
+		if index > 0 {
+			fmt.Fprintln(w)
+		}
+		if color {
+			fmt.Fprint(w, rainbowGroupColor(index, len(groupNames)))
+		}
+		fmt.Fprintf(w, "  %s\n", strings.ToUpper(group))
+		for _, item := range groups[group] {
+			fmt.Fprintf(w, "    %-26s %-10s %s\n", strings.Join(item.CLIPath, " "), item.Risk, item.Title)
+			if len(item.CLIAliases) > 0 {
+				fmt.Fprintf(w, "      aliases: %s\n", strings.Join(formatCLIPaths(item.CLIAliases), ", "))
+			}
+		}
+		if color {
+			fmt.Fprint(w, ansiNeutral)
 		}
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Machine mode accepts a single JSON request on stdin and returns JSON on stdout.")
+}
+
+func rainbowGroupColor(index int, total int) string {
+	if total <= 1 {
+		return "\x1b[38;2;255;95;95m"
+	}
+	position := index * 5 * 255 / (total - 1)
+	segment := position / 255
+	offset := position % 255
+	r, g, b := 0, 0, 0
+	switch segment {
+	case 0:
+		r, g = 255, offset
+	case 1:
+		r, g = 255-offset, 255
+	case 2:
+		g, b = 255, offset
+	case 3:
+		g, b = 255-offset, 255
+	case 4:
+		r, b = offset, 255
+	default:
+		r, b = 255, 255
+	}
+	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm", r, g, b)
 }
 
 func printCommandHelp(w io.Writer, registry *core.Registry, path []string) {
