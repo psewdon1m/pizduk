@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"sindri/internal/core"
+	"pizduk/internal/core"
 )
 
 func TestProductionRegistryCLIAliases(t *testing.T) {
-	registry := NewRegistry("test", "1", "test")
+	registry := NewRegistry("test", "1", "test", core.ProductName)
 	cases := []struct {
 		name       string
 		args       []string
@@ -41,7 +41,7 @@ func TestProductionRegistryCLIAliases(t *testing.T) {
 }
 
 func TestGeoGetRequestsContainerAndAcceptsItPositionally(t *testing.T) {
-	registry := NewRegistry("test", "1", "test")
+	registry := NewRegistry("test", "1", "test", core.ProductName)
 	match, positional, ok := registry.MatchCLI([]string{"geo", "get", "custom-node"})
 	if !ok || match.Scenario.ID != "geo.get" {
 		t.Fatalf("geo get did not match: %#v, %v", match, ok)
@@ -63,7 +63,7 @@ func TestGeoGetRequestsContainerAndAcceptsItPositionally(t *testing.T) {
 }
 
 func TestCertStatusMatchesCLIAndIsReadOnly(t *testing.T) {
-	registry := NewRegistry("test", "1", "test")
+	registry := NewRegistry("test", "1", "test", core.ProductName)
 	match, positional, ok := registry.MatchCLI([]string{"cert", "status"})
 	if !ok || match.Scenario.ID != "cert.status" {
 		t.Fatalf("cert status did not match: %#v, %v", match, ok)
@@ -77,7 +77,7 @@ func TestCertStatusMatchesCLIAndIsReadOnly(t *testing.T) {
 }
 
 func TestProxyCommandsMatchExpectedCLIPaths(t *testing.T) {
-	registry := NewRegistry("test", "1", "test")
+	registry := NewRegistry("test", "1", "test", core.ProductName)
 	cases := map[string]string{
 		"ip status": "ip.status", "xray install": "xray.install", "xray status": "xray.status",
 		"xray config": "xray.config", "xray on": "xray.on", "xray off": "xray.off",

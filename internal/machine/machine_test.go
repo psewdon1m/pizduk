@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"sindri/internal/core"
+	"pizduk/internal/core"
 )
 
 func TestHandleRejectsTrailingJSON(t *testing.T) {

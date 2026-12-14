@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"sindri/internal/adapters"
-	"sindri/internal/core"
+	"pizduk/internal/adapters"
+	"pizduk/internal/core"
 )
 
 const letsEncryptDirectoryURL = "https://acme-v02.api.letsencrypt.org/directory"

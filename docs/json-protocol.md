@@ -3,7 +3,7 @@
 Machine mode is started with:
 
 ```bash
-sindri machine
+pizduk machine
 ```
 
 The process reads one JSON request from stdin and writes one JSON response to stdout.

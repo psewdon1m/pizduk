@@ -16,8 +16,8 @@ import (
 	"syscall"
 	"time"
 
-	"sindri/internal/adapters"
-	"sindri/internal/core"
+	"pizduk/internal/adapters"
+	"pizduk/internal/core"
 )
 
 type managedResources struct {
@@ -622,9 +622,9 @@ fi
 	if wasActive {
 		message = "Shared host Nginx updated and reloaded without interrupting the active service"
 	}
-	next := "Run sindri nginx conf, issue certificates if needed, then run sindri nginx start"
+	next := "Run pizduk nginx conf, issue certificates if needed, then run pizduk nginx start"
 	if wasActive {
-		next = "Cloudflare proxy ranges are active; use sindri nginx conf and then sindri nginx reload for future site changes"
+		next = "Cloudflare proxy ranges are active; use pizduk nginx conf and then pizduk nginx reload for future site changes"
 	}
 	return success(message, true, map[string]interface{}{
 		"version":           versionText,
@@ -676,7 +676,7 @@ func nginxStart(ctx core.Context, _ core.Request, _ map[string]interface{}) core
 		return *failure
 	}
 	if !adapters.CommandExists("nginx") {
-		return failed("NGINX_NOT_FOUND", "Run sindri nginx install first", core.ExitPrecheckFailed)
+		return failed("NGINX_NOT_FOUND", "Run pizduk nginx install first", core.ExitPrecheckFailed)
 	}
 	if failure := requireNginxSite(ctx, "NGINX_SITE_NOT_ENABLED"); failure != nil {
 		return *failure
@@ -698,7 +698,7 @@ func nginxReload(ctx core.Context, _ core.Request, _ map[string]interface{}) cor
 		return *failure
 	}
 	if !adapters.CommandExists("nginx") {
-		return failed("NGINX_NOT_FOUND", "Run sindri nginx install first", core.ExitPrecheckFailed)
+		return failed("NGINX_NOT_FOUND", "Run pizduk nginx install first", core.ExitPrecheckFailed)
 	}
 	if failure := requireNginxSite(ctx, "NGINX_SITE_NOT_ENABLED"); failure != nil {
 		return *failure
@@ -1055,7 +1055,7 @@ func userDelete(ctx core.Context, _ core.Request, inputs map[string]interface{})
 	}
 	resources := loadManaged(ctx.Env)
 	if !containsString(resources.Users, username) {
-		return failed("MANAGED_SCOPE_VIOLATION", "User is not registered as Sindri-managed", core.ExitManagedScopeViolation)
+		return failed("MANAGED_SCOPE_VIOLATION", "User is not registered as Pizduk-managed", core.ExitManagedScopeViolation)
 	}
 	args := []string{}
 	if inputs["remove_home"].(bool) {
@@ -1121,7 +1121,7 @@ func shutdownHost(ctx core.Context, _ core.Request, _ map[string]interface{}) co
 	if body, err := os.ReadFile(filepath.Join(ctx.Env.DataDir, "recovery", "active.json")); err == nil {
 		var existing recoveryPointer
 		if json.Unmarshal(body, &existing) == nil && (existing.Status == "active" || existing.Status == "applying") {
-			return failed("SHUTDOWN_ALREADY_ACTIVE", "A shutdown recovery state is already active; run sindri recovery first", core.ExitPrecheckFailed)
+			return failed("SHUTDOWN_ALREADY_ACTIVE", "A shutdown recovery state is already active; run pizduk recovery first", core.ExitPrecheckFailed)
 		}
 	}
 	bundle := captureRecoveryBundle(ctx)
@@ -1580,7 +1580,7 @@ func atomicWrite(path string, body []byte, mode os.FileMode) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return err
 	}
-	temp, err := os.CreateTemp(filepath.Dir(path), ".sindri-*.tmp")
+	temp, err := os.CreateTemp(filepath.Dir(path), ".pizduk-*.tmp")
 	if err != nil {
 		return err
 	}
@@ -1667,7 +1667,7 @@ func managedStateFailure(err error) core.Result {
 	return core.Result{
 		Status:   core.StatusPartial,
 		Changed:  true,
-		Message:  "The system operation completed, but Sindri could not persist its managed-resource inventory",
+		Message:  "The system operation completed, but Pizduk could not persist its managed-resource inventory",
 		Error:    &core.ErrorInfo{Code: "MANAGED_STATE_WRITE_FAILED", Message: err.Error()},
 		ExitCode: core.ExitPartialSuccess,
 	}

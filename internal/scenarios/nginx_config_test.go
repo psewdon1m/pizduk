@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"sindri/internal/core"
+	"pizduk/internal/core"
 )
 
 func TestDiscoverNginxConfigsReturnsOnlyRegularConfigurationFiles(t *testing.T) {
@@ -79,7 +79,7 @@ func TestNginxConfigEditRejectsMachineMode(t *testing.T) {
 }
 
 func TestNginxConfigEditIsRegisteredAsInteractiveCLICommand(t *testing.T) {
-	registry := NewRegistry("test", "1", "test")
+	registry := NewRegistry("test", "1", "test", core.ProductName)
 	match, positional, ok := registry.MatchCLI([]string{"nginx", "conf", "example"})
 	if !ok || match.Scenario.ID != "nginx.config_edit" || !match.Scenario.Interactive {
 		t.Fatalf("match = %#v, positional = %#v, ok = %v", match, positional, ok)

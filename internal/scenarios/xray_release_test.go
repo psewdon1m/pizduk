@@ -12,6 +12,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"pizduk/internal/core"
 )
 
 func TestParseAndExtractXrayRelease(t *testing.T) {
@@ -44,8 +46,8 @@ func TestParseAndExtractXrayRelease(t *testing.T) {
 }
 
 func TestGeneratedConfigAgainstOfficialXrayRelease(t *testing.T) {
-	if os.Getenv("SINDRI_XRAY_LIVE_TEST") != "1" {
-		t.Skip("set SINDRI_XRAY_LIVE_TEST=1 to validate against the current official Xray release")
+	if core.ProductEnv("XRAY_LIVE_TEST") != "1" {
+		t.Skip("set PIZDUK_XRAY_LIVE_TEST=1 to validate against the current official Xray release")
 	}
 	bundle, err := downloadLatestXrayRelease(context.Background())
 	if err != nil {
@@ -76,8 +78,8 @@ func TestGeneratedConfigAgainstOfficialXrayRelease(t *testing.T) {
 }
 
 func TestRoutingScriptInIsolatedNetworkNamespace(t *testing.T) {
-	if os.Getenv("SINDRI_XRAY_ROUTING_TEST") != "1" {
-		t.Skip("set SINDRI_XRAY_ROUTING_TEST=1 inside an isolated network namespace")
+	if core.ProductEnv("XRAY_ROUTING_TEST") != "1" {
+		t.Skip("set PIZDUK_XRAY_ROUTING_TEST=1 inside an isolated network namespace")
 	}
 	if runtime.GOOS != "linux" || os.Geteuid() != 0 {
 		t.Skip("routing integration test requires root Linux")

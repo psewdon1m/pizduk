@@ -6,23 +6,57 @@ output="${2:-release-artifacts}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 repository="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
 
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] || exit 2
-mkdir -p "$root/$output"
-make -C "$root" clean deb VERSION="$version" BUILD_ID="${GITHUB_SHA:-local}"
-cp "$root/dist/sindri_${version}_amd64.deb" "$root/$output/"
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+[[ "$repository" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
+[[ "$output" = /* ]] || output="$root/$output"
+mkdir -p "$output"
+
+make -C "$root" deb VERSION="$version" BUILD_ID="${GITHUB_SHA:-local}"
+package="sindri_${version}_amd64.deb"
+cp "$root/dist/$package" "$output/"
 (
-  cd "$root/$output"
-  sha256sum "sindri_${version}_amd64.deb" > "sindri_${version}_amd64.deb.sha256"
+  cd "$output"
+  sha256sum "$package" > "$package.sha256"
 )
-installer_sha="$(sha256sum "$root/install.sh" | awk '{print $1}')"
-package_sha="$(sha256sum "$root/dist/sindri_${version}_amd64.deb" | awk '{print $1}')"
-jq \
-  --arg version "$version" \
-  --arg repository_url "https://github.com/${repository}" \
-  --arg ref "sindri-v${version}" \
-  --arg installer_url "https://raw.githubusercontent.com/${repository}/sindri-v${version}/install.sh" \
-  --arg installer_sha "$installer_sha" \
-  --arg package_url "https://github.com/${repository}/releases/download/sindri-v${version}/sindri_${version}_amd64.deb" \
-  --arg package_sha "$package_sha" \
-  '.version = $version | .repository.url = $repository_url | .repository.ref = $ref | .repository.path = "." | .installer.url = $installer_url | .installer.sha256 = $installer_sha | .package.url = $package_url | .package.sha256 = $package_sha' \
-  "$root/sindri-release-manifest.json" > "$root/$output/sindri-release-manifest.json"
+
+python3 - "$root" "$output" "$repository" "$version" "$package" <<'PY'
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+root, output = map(Path, sys.argv[1:3])
+repository, version, package = sys.argv[3:]
+ref = f"pizduk-v{version}"
+repository_url = f"https://github.com/{repository}"
+assets = f"{repository_url}/releases/download/{ref}"
+package_url = f"{assets}/{package}"
+package_sha = hashlib.sha256((output / package).read_bytes()).hexdigest()
+
+installer = (root / "install.sh").read_text(encoding="utf-8")
+for key, value in {
+    "RELEASE_PACKAGE_VERSION": version,
+    "RELEASE_PACKAGE_URL": package_url,
+    "RELEASE_PACKAGE_SHA256": package_sha,
+}.items():
+    placeholder = f"{key}=''"
+    if installer.count(placeholder) != 1:
+        raise SystemExit(f"Expected one installer placeholder for {key}")
+    installer = installer.replace(placeholder, f"{key}='{value}'")
+installer_bytes = installer.encode("utf-8")
+(output / "install.sh").write_bytes(installer_bytes)
+(output / "install.sh").chmod(0o755)
+
+manifest = json.loads((root / "pizduk-release-manifest.json").read_text(encoding="utf-8"))
+manifest.update(
+    version=version,
+    repository={"url": repository_url, "ref": ref, "path": "."},
+    installer={"url": f"{assets}/install.sh", "sha256": hashlib.sha256(installer_bytes).hexdigest()},
+    package={"url": package_url, "sha256": package_sha},
+)
+for product in ("pizduk", "sindri"):
+    manifest["product"] = product
+    (output / f"{product}-release-manifest.json").write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+    )
+PY

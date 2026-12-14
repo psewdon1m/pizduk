@@ -6,6 +6,11 @@ import (
 	"runtime"
 )
 
+const (
+	ProductName       = "pizduk"
+	LegacyProductName = "sindri"
+)
+
 type Environment struct {
 	Version         string
 	ProtocolVersion string
@@ -17,10 +22,10 @@ type Environment struct {
 }
 
 func NewEnvironment(version string, protocolVersion string, buildID string) Environment {
-	dataDir := os.Getenv("SINDRI_DATA_DIR")
-	logDir := os.Getenv("SINDRI_LOG_DIR")
-	configDir := os.Getenv("SINDRI_CONFIG_DIR")
-	hostRoot := os.Getenv("SINDRI_HOST_ROOT")
+	dataDir := ProductEnv("DATA_DIR")
+	logDir := ProductEnv("LOG_DIR")
+	configDir := ProductEnv("CONFIG_DIR")
+	hostRoot := ProductEnv("HOST_ROOT")
 	defaults := defaultDirs()
 	if dataDir == "" {
 		dataDir = defaults.DataDir
@@ -43,6 +48,14 @@ func NewEnvironment(version string, protocolVersion string, buildID string) Envi
 		ConfigDir:       configDir,
 		HostRoot:        filepath.Clean(hostRoot),
 	}
+}
+
+// ProductEnv resolves a transition setting without changing legacy installations.
+func ProductEnv(name string) string {
+	if value := os.Getenv("PIZDUK_" + name); value != "" {
+		return value
+	}
+	return os.Getenv("SINDRI_" + name)
 }
 
 type defaultDirectorySet struct {

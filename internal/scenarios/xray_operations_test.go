@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"sindri/internal/core"
+	"pizduk/internal/core"
 )
 
 func TestXrayManagedLifecycleKeepsRoutingFailClosed(t *testing.T) {

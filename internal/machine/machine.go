@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"io"
 
-	"sindri/internal/core"
+	"pizduk/internal/core"
 )
 
 func Handle(ctx context.Context, in io.Reader, out io.Writer, registry *core.Registry, env core.Environment) int {

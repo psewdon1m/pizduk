@@ -13,7 +13,7 @@ import (
 	"sync"
 	"testing"
 
-	"sindri/internal/core"
+	"pizduk/internal/core"
 )
 
 func TestDownloadGeoDataAssetsVerifiesStableChecksums(t *testing.T) {

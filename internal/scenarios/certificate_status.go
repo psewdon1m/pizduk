@@ -10,7 +10,7 @@ import (
 	"sort"
 	"time"
 
-	"sindri/internal/core"
+	"pizduk/internal/core"
 )
 
 const certificateLiveDirectory = "/etc/letsencrypt/live"

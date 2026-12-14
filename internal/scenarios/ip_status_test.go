@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"sindri/internal/core"
+	"pizduk/internal/core"
 )
 
 func TestIPStatusReturnsOnlyProxyEgressFields(t *testing.T) {

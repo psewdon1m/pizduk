@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "product": "pizduk",
+  "version": "1.4.0",
+  "repository": {
+    "url": "https://github.com/psewdon1m/sindri",
+    "ref": "pizduk-v1.4.0",
+    "path": "."
+  },
+  "installer": {
+    "url": "https://github.com/psewdon1m/sindri/releases/download/pizduk-v1.4.0/install.sh",
+    "sha256": "replace-at-release-time"
+  },
+  "package": {
+    "url": "https://github.com/psewdon1m/sindri/releases/download/pizduk-v1.4.0/sindri_1.4.0_amd64.deb",
+    "sha256": "replace-at-release-time"
+  }
+}

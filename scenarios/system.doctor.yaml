@@ -3,7 +3,7 @@ scenario:
   api_version: 1
   cli:
     module: doctor
-    usage: sindri doctor
+    usage: pizduk doctor
   title: Run emergency server diagnostics
   risk:
     default: read

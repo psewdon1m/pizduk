@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"sindri/internal/core"
+	"pizduk/internal/core"
 )
 
 func TestFail2banSSHDJailUsesConfiguredPorts(t *testing.T) {
@@ -41,7 +41,7 @@ func TestSSHPortsUsesDefaultOnlyWithoutExplicitConfiguration(t *testing.T) {
 
 func TestProductionScenariosExposeValidatedTestPlans(t *testing.T) {
 	env := testEnvironment(t)
-	registry := NewRegistry("test", "1", "test")
+	registry := NewRegistry("test", "1", "test", core.ProductName)
 	cases := []struct {
 		action string
 		inputs map[string]interface{}

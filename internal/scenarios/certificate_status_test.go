@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"sindri/internal/core"
+	"pizduk/internal/core"
 )
 
 func TestCertificateStatusListsCertificatesWithIssuanceTimeAndPaths(t *testing.T) {

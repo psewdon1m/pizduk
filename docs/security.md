@@ -1,6 +1,6 @@
 # Security
 
-Sindri follows these rules:
+Pizduk follows these rules:
 
 - Machine mode accepts only registered actions.
 - JSON decoder accepts exactly one request and rejects unknown request and

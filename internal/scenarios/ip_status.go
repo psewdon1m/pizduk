@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"sindri/internal/core"
+	"pizduk/internal/core"
 )
 
 const (
@@ -71,7 +71,7 @@ func fetchProxyIPInfo(ctx core.Context) (proxyIPInfo, error) {
 		return proxyIPInfo{}, err
 	}
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", "Sindri ip-status")
+	request.Header.Set("User-Agent", "Pizduk ip-status")
 	response, err := client.Do(request)
 	if err != nil {
 		return proxyIPInfo{}, fmt.Errorf("proxy %s is unavailable: %w", xrayHTTPProxyURL, err)

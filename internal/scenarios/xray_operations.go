@@ -18,8 +18,8 @@ import (
 	"strings"
 	"time"
 
-	"sindri/internal/adapters"
-	"sindri/internal/core"
+	"pizduk/internal/adapters"
+	"pizduk/internal/core"
 )
 
 const (
@@ -63,14 +63,14 @@ func xrayInstall(ctx core.Context, _ core.Request, _ map[string]interface{}) cor
 			xrayRoutingServicePath, xrayRoutingScriptPath,
 		} {
 			if fileExists(hostPath(ctx.Env, item)) {
-				return failed("XRAY_UNMANAGED_INSTALLATION", item+" already exists and is not managed by Sindri", core.ExitManagedScopeViolation)
+				return failed("XRAY_UNMANAGED_INSTALLATION", item+" already exists and is not managed by Pizduk", core.ExitManagedScopeViolation)
 			}
 		}
 	}
 	userLookup := adapters.Run(ctx, "id", "-u", xrayServiceUser)
 	groupLookup := adapters.Run(ctx, "getent", "group", xrayServiceUser)
 	if !managedInstallation && (userLookup.ExitCode == 0 || groupLookup.ExitCode == 0) {
-		return failed("XRAY_UNMANAGED_INSTALLATION", "the "+xrayServiceUser+" user or group already exists and is not managed by Sindri", core.ExitManagedScopeViolation)
+		return failed("XRAY_UNMANAGED_INSTALLATION", "the "+xrayServiceUser+" user or group already exists and is not managed by Pizduk", core.ExitManagedScopeViolation)
 	}
 	for _, command := range []struct {
 		step string
@@ -193,18 +193,18 @@ func xrayOn(ctx core.Context, _ core.Request, inputs map[string]interface{}) cor
 		return *failure
 	}
 	if !xrayInstallationManaged(ctx.Env) {
-		return failed("XRAY_NOT_MANAGED", "run sindri xray install first", core.ExitManagedScopeViolation)
+		return failed("XRAY_NOT_MANAGED", "run pizduk xray install first", core.ExitManagedScopeViolation)
 	}
 	binary := hostPath(ctx.Env, xrayBinaryPath)
 	if _, err := os.Stat(binary); err != nil {
-		return failed("XRAY_NOT_INSTALLED", "run sindri xray install first", core.ExitPrecheckFailed)
+		return failed("XRAY_NOT_INSTALLED", "run pizduk xray install first", core.ExitPrecheckFailed)
 	}
 	profiles, err := loadXrayProfiles(ctx.Env)
 	if err != nil {
 		return failed("XRAY_PROFILES_READ_FAILED", err.Error(), core.ExitPrecheckFailed)
 	}
 	if len(profiles) == 0 {
-		return failed("XRAY_PROFILES_EMPTY", "run sindri xray config and add at least one VLESS link", core.ExitPrecheckFailed)
+		return failed("XRAY_PROFILES_EMPTY", "run pizduk xray config and add at least one VLESS link", core.ExitPrecheckFailed)
 	}
 	selected := strings.TrimSpace(fmt.Sprint(inputs["profile"]))
 	if selected == "<nil>" {
@@ -279,7 +279,7 @@ func xrayOff(ctx core.Context, _ core.Request, _ map[string]interface{}) core.Re
 	}
 	if !xrayInstallationManaged(ctx.Env) {
 		if fileExists(hostPath(ctx.Env, xrayBinaryPath)) || fileExists(hostPath(ctx.Env, xraySystemdServicePath)) {
-			return failed("XRAY_NOT_MANAGED", "refusing to change an Xray installation not owned by Sindri", core.ExitManagedScopeViolation)
+			return failed("XRAY_NOT_MANAGED", "refusing to change an Xray installation not owned by Pizduk", core.ExitManagedScopeViolation)
 		}
 		return success("Xray is not installed", false, map[string]interface{}{"installed": false})
 	}
@@ -331,13 +331,13 @@ func xrayStatus(ctx core.Context, _ core.Request, _ map[string]interface{}) core
 	if !routingActive && (state.Enabled || serviceActive) {
 		return core.Result{
 			Status: core.StatusFailed, Message: "Xray fail-closed routing is missing", Data: data,
-			Error: &core.ErrorInfo{Code: "XRAY_ROUTING_INACTIVE", Message: "transparent routing is not active; run sindri xray on again"}, ExitCode: core.ExitVerificationFailed,
+			Error: &core.ErrorInfo{Code: "XRAY_ROUTING_INACTIVE", Message: "transparent routing is not active; run pizduk xray on again"}, ExitCode: core.ExitVerificationFailed,
 		}
 	}
 	if routingActive && !serviceActive {
 		return core.Result{
 			Status: core.StatusFailed, Message: "Xray is down; fail-closed routing is blocking internet traffic", Data: data,
-			Error: &core.ErrorInfo{Code: "XRAY_INACTIVE", Message: "Xray is not active; inspect the service logs or run sindri xray on again"}, ExitCode: core.ExitVerificationFailed,
+			Error: &core.ErrorInfo{Code: "XRAY_INACTIVE", Message: "Xray is not active; inspect the service logs or run pizduk xray on again"}, ExitCode: core.ExitVerificationFailed,
 		}
 	}
 	if serviceActive {
@@ -361,7 +361,7 @@ func xrayUninstall(ctx core.Context, _ core.Request, _ map[string]interface{}) c
 	}
 	if !xrayInstallationManaged(ctx.Env) {
 		if fileExists(hostPath(ctx.Env, xrayBinaryPath)) || fileExists(hostPath(ctx.Env, xraySystemdServicePath)) {
-			return failed("XRAY_NOT_MANAGED", "refusing to remove an Xray installation not owned by Sindri", core.ExitManagedScopeViolation)
+			return failed("XRAY_NOT_MANAGED", "refusing to remove an Xray installation not owned by Pizduk", core.ExitManagedScopeViolation)
 		}
 		return success("Xray is not installed", false, map[string]interface{}{"installed": false})
 	}
@@ -462,7 +462,7 @@ func disableXray(ctx core.Context) *core.Result {
 		}
 	}
 	if adapters.Run(ctx, "nft", "list", "table", "inet", "sindri_xray").ExitCode == 0 {
-		result := failed("XRAY_OFF_VERIFY_FAILED", "Sindri Xray nftables table is still active", core.ExitVerificationFailed)
+		result := failed("XRAY_OFF_VERIFY_FAILED", "Pizduk Xray nftables table is still active", core.ExitVerificationFailed)
 		return &result
 	}
 	return nil
@@ -504,7 +504,7 @@ func xrayFailClosedResult(code, message, profile string) core.Result {
 
 func installXrayServiceFiles(ctx core.Context) error {
 	xrayService := `[Unit]
-Description=Sindri Xray transparent proxy
+Description=Pizduk Xray transparent proxy
 Documentation=https://xtls.github.io/
 Wants=network-online.target
 After=network-online.target sindri-xray-routing.service
@@ -532,7 +532,7 @@ RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 WantedBy=multi-user.target
 `
 	routingService := `[Unit]
-Description=Sindri fail-closed Xray transparent routing
+Description=Pizduk fail-closed Xray transparent routing
 DefaultDependencies=no
 Wants=network-pre.target
 Before=network-pre.target network-online.target docker.service xray.service shutdown.target
@@ -693,7 +693,7 @@ func downloadXrayReleaseAsset(ctx context.Context, client *http.Client, address 
 		return nil, err
 	}
 	request.Header.Set("Accept", "application/octet-stream")
-	request.Header.Set("User-Agent", "Sindri xray-install")
+	request.Header.Set("User-Agent", "Pizduk xray-install")
 	response, err := client.Do(request)
 	if err != nil {
 		return nil, err

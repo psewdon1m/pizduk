@@ -1,9 +1,13 @@
-name: Release Sindri
+name: Release Pizduk transition
 
 on:
   push:
     tags:
-      - "sindri-v*"
+      - "pizduk-v*"
+
+concurrency:
+  group: pizduk-release
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -18,41 +22,80 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version: "1.24.x"
-          cache: true
+          cache: false
       - name: Resolve version
         id: release
         shell: bash
         run: |
-          version="${GITHUB_REF_NAME#sindri-v}"
-          [[ "$GITHUB_REF_NAME" == "sindri-v${version}" ]]
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Test
+          [[ "$GITHUB_REF_NAME" =~ ^pizduk-v([0-9]+\.[0-9]+\.[0-9]+)$ ]]
+          echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+      - name: Test and build
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
           sh -n install.sh
+          ./pizduk version | grep -Fx "Pizduk $RELEASE_VERSION"
+          ./sindri help | grep -F 'Pizduk repository bootstrap'
           go test ./...
-      - name: Build release artifacts
-        run: bash scripts/build-release.sh "${{ steps.release.outputs.version }}"
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          bash scripts/build-release.sh "$RELEASE_VERSION"
+      - name: Qualify the exact Ubuntu package
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          for ubuntu in 22.04 24.04 26.04; do
+            docker run --rm \
+              --mount "type=bind,source=$PWD/release-artifacts,target=/candidate,readonly" \
+              --mount "type=bind,source=$PWD/install.sh,target=/bootstrap.sh,readonly" \
+              --mount "type=bind,source=$PWD/tests/transition-smoke.sh,target=/smoke.sh,readonly" \
+              "ubuntu:$ubuntu" sh /smoke.sh /candidate "$RELEASE_VERSION" /bootstrap.sh
+          done
       - uses: actions/attest-build-provenance@v3
         with:
           subject-path: "release-artifacts/*"
-      - name: Publish immutable release
+      - name: Publish and verify the versioned release
         env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "$GITHUB_REF_NAME" release-artifacts/* \
-            --verify-tag --latest=false --generate-notes \
-            --title "Sindri ${{ steps.release.outputs.version }}"
-      - name: Refresh discovery release
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" release-artifacts/* \
+              --verify-tag --latest --generate-notes \
+              --title "Pizduk $RELEASE_VERSION (Sindri transition)"
+          fi
+          published="$(mktemp -d)"
+          gh release download "$GITHUB_REF_NAME" --dir "$published"
+          for asset in release-artifacts/*; do
+            cmp "$asset" "$published/${asset##*/}"
+          done
+      - name: Publish the new discovery manifest, then the legacy bridge
         env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
         run: |
-          gh release delete sindri-current --cleanup-tag --yes || true
-          git tag --force sindri-current "$GITHUB_SHA"
-          git push --force origin refs/tags/sindri-current
-          gh release create sindri-current \
-            release-artifacts/sindri-release-manifest.json \
-            --verify-tag --latest=false \
-            --title "Sindri current (${{ steps.release.outputs.version }})" \
-            --notes "Discovery pointer to sindri-v${{ steps.release.outputs.version }}."
+          publish_channel() {
+            local tag="$1" manifest="$2" title="$3"
+            local notes="Discovery manifest for $GITHUB_REF_NAME."
+            local saved downloaded asset
+            asset="${manifest##*/}"
+            if gh release view "$tag" >/dev/null 2>&1; then
+              saved="$(mktemp -d)"
+              gh release download "$tag" --pattern "$asset" --dir "$saved"
+              if ! cmp -s "$manifest" "$saved/$asset"; then
+                if ! gh release upload "$tag" "$manifest" --clobber; then
+                  gh release upload "$tag" "$saved/$asset" --clobber
+                  return 1
+                fi
+              fi
+              gh release edit "$tag" --title "$title" --notes "$notes" --latest=false
+            else
+              gh release create "$tag" "$manifest" --target "$GITHUB_SHA" \
+                --title "$title" --notes "$notes" --latest=false
+            fi
+            downloaded="$(mktemp -d)"
+            gh release download "$tag" --pattern "$asset" --dir "$downloaded"
+            cmp "$manifest" "$downloaded/$asset"
+          }
+
+          publish_channel pizduk-current release-artifacts/pizduk-release-manifest.json "Pizduk current ($RELEASE_VERSION)"
+          publish_channel sindri-current release-artifacts/sindri-release-manifest.json "Sindri current ($RELEASE_VERSION transition)"

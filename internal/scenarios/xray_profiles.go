@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"sindri/internal/adapters"
-	"sindri/internal/core"
+	"pizduk/internal/adapters"
+	"pizduk/internal/core"
 )
 
 const (
@@ -86,14 +86,14 @@ func xrayConfigEdit(ctx core.Context, req core.Request, _ map[string]interface{}
 		return *failure
 	}
 	if !xrayInstallationManaged(ctx.Env) {
-		return xrayConfigFailure("XRAY_NOT_MANAGED", "run sindri xray install first", "precheck", core.ExitManagedScopeViolation)
+		return xrayConfigFailure("XRAY_NOT_MANAGED", "run pizduk xray install first", "precheck", core.ExitManagedScopeViolation)
 	}
 	binary := hostPath(ctx.Env, xrayBinaryPath)
 	if info, err := os.Stat(binary); err != nil || !info.Mode().IsRegular() {
-		return xrayConfigFailure("XRAY_NOT_INSTALLED", "run sindri xray install first", "precheck", core.ExitPrecheckFailed)
+		return xrayConfigFailure("XRAY_NOT_INSTALLED", "run pizduk xray install first", "precheck", core.ExitPrecheckFailed)
 	}
 	if !adapters.CommandExists("nano") {
-		return xrayConfigFailure("NANO_NOT_FOUND", "nano is not installed; run sindri mir or install nano", "edit", core.ExitPrecheckFailed)
+		return xrayConfigFailure("NANO_NOT_FOUND", "nano is not installed; run pizduk mir or install nano", "edit", core.ExitPrecheckFailed)
 	}
 
 	profilesPath := hostPath(ctx.Env, xrayProfilesPath)
@@ -334,7 +334,7 @@ func validateXrayConfig(ctx core.Context, binary string, config []byte) error {
 	if err := os.MkdirAll(directory, 0750); err != nil {
 		return err
 	}
-	temp, err := os.CreateTemp(directory, ".sindri-xray-*.json")
+	temp, err := os.CreateTemp(directory, ".pizduk-xray-*.json")
 	if err != nil {
 		return err
 	}

@@ -9,20 +9,21 @@ import (
 	"io"
 	"os"
 	osexec "os/exec"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"sindri/internal/adapters"
-	"sindri/internal/core"
-	"sindri/internal/machine"
-	"sindri/internal/scenarios"
+	"pizduk/internal/adapters"
+	"pizduk/internal/core"
+	"pizduk/internal/machine"
+	"pizduk/internal/scenarios"
 )
 
 var (
-	version         = "1.3.3"
+	version         = "1.4.0"
 	protocolVersion = "1"
 	buildID         = "source"
 )
@@ -44,7 +45,8 @@ const (
 )
 
 func main() {
-	registry := scenarios.NewRegistry(version, protocolVersion, buildID)
+	product := invokedProduct(os.Args[0])
+	registry := scenarios.NewRegistry(version, protocolVersion, buildID, product)
 	env := core.NewEnvironment(version, protocolVersion, buildID)
 	stdoutColor := terminalColorEnabled(os.Stdout)
 	stderrColor := terminalColorEnabled(os.Stderr)
@@ -131,9 +133,16 @@ func main() {
 		result = executeCLI(context.Background(), registry, env, match.Scenario, req, interactive, stderrColor)
 	}
 	printFramed(os.Stdout, stdoutColor, func(w io.Writer) {
-		printResultWithColor(w, result, stdoutColor)
+		printResultWithColor(w, result, stdoutColor, product)
 	})
 	os.Exit(result.ExitCode)
+}
+
+func invokedProduct(executable string) string {
+	if strings.TrimSuffix(filepath.Base(executable), ".exe") == core.LegacyProductName {
+		return core.LegacyProductName
+	}
+	return core.ProductName
 }
 
 func terminalColorEnabled(file *os.File) bool {
@@ -451,11 +460,11 @@ func printHelp(w io.Writer, registry *core.Registry) {
 }
 
 func printHelpWithColor(w io.Writer, registry *core.Registry, color bool) {
-	fmt.Fprintln(w, "Sindri - system CLI assistant for Ubuntu Server")
+	fmt.Fprintln(w, "Pizduk - system CLI assistant for Ubuntu Server")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Usage:")
-	fmt.Fprintln(w, "  sindri <command> [arguments] [--test]")
-	fmt.Fprintln(w, "  sindri machine")
+	fmt.Fprintln(w, "  pizduk <command> [arguments] [--test]")
+	fmt.Fprintln(w, "  pizduk machine")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Commands:")
 	items := registry.All()
@@ -556,19 +565,23 @@ func formatCLIPaths(paths [][]string) []string {
 	formatted := make([]string, 0, len(paths))
 	for _, path := range paths {
 		if len(path) > 0 {
-			formatted = append(formatted, "sindri "+strings.Join(path, " "))
+			formatted = append(formatted, "pizduk "+strings.Join(path, " "))
 		}
 	}
 	return formatted
 }
 
 func printResult(w io.Writer, result core.Result) {
-	printResultWithColor(w, result, false)
+	printResultWithColor(w, result, false, core.ProductName)
 }
 
-func printResultWithColor(w io.Writer, result core.Result, color bool) {
+func printResultWithColor(w io.Writer, result core.Result, color bool, product string) {
 	if result.Action == "meta.version" && result.Status == core.StatusSuccess {
-		fmt.Fprintln(w, colorize(color, toneGood, fmt.Sprintf("Sindri %s", result.Data["version"])))
+		name := "Pizduk"
+		if product == core.LegacyProductName {
+			name = "Sindri"
+		}
+		fmt.Fprintln(w, colorize(color, toneGood, fmt.Sprintf("%s %s", name, result.Data["version"])))
 		fmt.Fprintf(w, "Protocol version: %s\n", result.Data["protocol_version"])
 		fmt.Fprintf(w, "Platform: %s\n", result.Data["platform"])
 		fmt.Fprintf(w, "Build: %s\n", result.Data["build"])

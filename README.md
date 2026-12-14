@@ -1,6 +1,6 @@
-# Sindri
+# Pizduk
 
-Sindri is a local system CLI assistant for Ubuntu Server. It is designed as the future server-side operator for Perimetr: a small native command-line tool with both a human CLI and a machine JSON interface over the same scenario registry.
+Pizduk is a local system CLI assistant for Ubuntu Server. It is designed as the future server-side operator for Perimetr: a small native command-line tool with both a human CLI and a machine JSON interface over the same scenario registry.
 
 The product UI is English-only by requirement.
 
@@ -9,7 +9,7 @@ The product UI is English-only by requirement.
 Implemented in this repository:
 
 - Go project structure for a self-contained Linux `amd64` binary.
-- Bootstrap launcher: `./sindri init`, `./sindri version`, `./sindri help`.
+- Bootstrap launcher: `./pizduk init`, `./pizduk version`, `./pizduk help`.
 - Shared scenario registry for CLI and machine JSON mode.
 - Interactive CLI prompts, a fixed terminal progress line and a separate strict
   JSON machine interface.
@@ -39,31 +39,38 @@ Implemented in this repository:
 - Versioned `.deb` packaging and installer/update workflow.
 
 Release creation and publication are documented in
-[RELEASING.md](RELEASING.md).
+[RELEASING.md](.docs/RELEASING.md).
 
 Agent Node installation and lifecycle commands are deliberately not part of
-Sindri's registry, and Sindri never reads Kernel. The `geo get` maintenance
+Pizduk's registry, and Pizduk never reads Kernel. The `geo get` maintenance
 command updates Xray geodata in an operator-selected container; the separate
-host Xray commands manage only Sindri's transparent outbound proxy.
+host Xray commands manage only Pizduk's transparent outbound proxy.
 
 ## Production installation
 
-Sindri has no editable runtime `.env`. Install the latest stable prebuilt
-package with one command:
+Pizduk 1.4 is the transition release from Sindri. On a server with Sindri
+1.3.3, run `sudo sindri update`, then check `pizduk version`.
+Both command names share the same binary, configuration, history and backups.
+
+For a fresh installation, download the prebuilt package with the installer.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/psewdon1m/sindri/main/install.sh | sudo sh -s -- install
 ```
 
 The installer validates Ubuntu/amd64, downloads the `.deb` over HTTPS, checks
-its SHA-256 and runs `sindri init`. Go is not installed on the target VPS.
+its SHA-256 and runs `pizduk init`. Go is not installed on the target VPS.
+
+Use `sudo pizduk update` for subsequent updates. The installed Debian package
+is still named `sindri` during the transition. See [Installation](docs/installation.md)
+for environment settings and the release channels.
 
 ## Build
 
 ```bash
 make test
 make build
-make deb VERSION=1.3.3
+make deb VERSION=1.4.0
 ```
 
 The local development machine must have Go installed. The target runtime does not need Go when installed from the built package.
@@ -71,35 +78,35 @@ The local development machine must have Go installed. The target runtime does no
 ## CLI examples
 
 ```bash
-sindri version
-sindri doctor
-sindri mir --test
-sindri firewall status
-sindri fw status
-sindri firewall open 80 tcp --test
-sindri geo get
-sindri geo get node
-sindri geo get node --test
-sindri xray install --test
-sindri xray config
-sindri xray on
-sindri ip status
-sindri xray status
-sindri nginx install --test
-sindri nginx conf
-sindri nginx status
-sindri cert new example.com
+pizduk version
+pizduk doctor
+pizduk mir --test
+pizduk firewall status
+pizduk fw status
+pizduk firewall open 80 tcp --test
+pizduk geo get
+pizduk geo get node
+pizduk geo get node --test
+pizduk xray install --test
+pizduk xray config
+pizduk xray on
+pizduk ip status
+pizduk xray status
+pizduk nginx install --test
+pizduk nginx conf
+pizduk nginx status
+pizduk cert new example.com
 ```
 
-When a required CLI argument is omitted, Sindri asks for it in the terminal.
+When a required CLI argument is omitted, Pizduk asks for it in the terminal.
 Mutating commands stream their command output above one fixed bottom progress
 line, then print the final result after that line is cleared. Dangerous commands
 ask for an explicit confirmation. JSON responses are emitted only by
-`sindri machine`. Human CLI responses are framed with separators and use
+`pizduk machine`. Human CLI responses are framed with separators and use
 TTY-only true-color status highlighting; `NO_COLOR` disables ANSI colors.
 
 ## Machine mode
 
 ```bash
-printf '%s\n' '{"protocol_version":"1","request_id":"req-1","action":"firewall.open","test":true,"inputs":{"port":80,"protocol":"tcp"}}' | sindri machine
+printf '%s\n' '{"protocol_version":"1","request_id":"req-1","action":"firewall.open","test":true,"inputs":{"port":80,"protocol":"tcp"}}' | pizduk machine
 ```

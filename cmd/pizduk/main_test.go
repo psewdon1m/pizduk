@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"sindri/internal/core"
+	"pizduk/internal/core"
 )
 
 func TestCLIResultUsesHumanOutputInsteadOfJSON(t *testing.T) {
@@ -158,20 +158,20 @@ func TestCLIHelpShowsAliasesAndAcceptsAliasPaths(t *testing.T) {
 		ID:         "firewall.status",
 		CLIPath:    []string{"firewall", "status"},
 		CLIAliases: [][]string{{"fw", "status"}},
-		Usage:      "sindri firewall status",
+		Usage:      "pizduk firewall status",
 		Title:      "Show firewall status",
 		Risk:       core.RiskRead,
 	})
 
 	var overview bytes.Buffer
 	printHelp(&overview, registry)
-	if text := overview.String(); !strings.Contains(text, "aliases: sindri fw status") {
+	if text := overview.String(); !strings.Contains(text, "aliases: pizduk fw status") {
 		t.Fatalf("overview is missing the alias: %q", text)
 	}
 
 	var command bytes.Buffer
 	printCommandHelp(&command, registry, []string{"fw", "status"})
-	if text := command.String(); !strings.Contains(text, "Usage: sindri firewall status") || !strings.Contains(text, "Aliases: sindri fw status") {
+	if text := command.String(); !strings.Contains(text, "Usage: pizduk firewall status") || !strings.Contains(text, "Aliases: pizduk fw status") {
 		t.Fatalf("command help did not resolve the alias: %q", text)
 	}
 }
@@ -243,7 +243,7 @@ func TestColoredResultHighlightsSemanticStatuses(t *testing.T) {
 	}
 
 	var output bytes.Buffer
-	printResultWithColor(&output, result, true)
+	printResultWithColor(&output, result, true, core.ProductName)
 	text := output.String()
 	for _, good := range []string{"Everything is ready", "true", "HEALTHY", "[completed] Configured"} {
 		if !strings.Contains(text, ansiGood+good+ansiNeutral) {

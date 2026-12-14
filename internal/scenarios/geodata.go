@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"sindri/internal/adapters"
-	"sindri/internal/core"
+	"pizduk/internal/adapters"
+	"pizduk/internal/core"
 )
 
 const (
@@ -98,7 +98,7 @@ func geoGet(ctx core.Context, req core.Request, inputs map[string]interface{}) c
 		return geoDataFailure("GEODATA_CONTAINER_NOT_RUNNING", "container "+container+" must be running before the update", "precheck", core.ExitPrecheckFailed)
 	}
 
-	workspace, err := os.MkdirTemp("", "sindri-geodata-*")
+	workspace, err := os.MkdirTemp("", "pizduk-geodata-*")
 	if err != nil {
 		return geoDataFailure("GEODATA_WORKSPACE_FAILED", err.Error(), "download", core.ExitGeneralFailure)
 	}
@@ -329,7 +329,7 @@ func doGeoDataRequest(ctx context.Context, client *http.Client, url string) (*ht
 	if err != nil {
 		return nil, err
 	}
-	request.Header.Set("User-Agent", "sindri-geodata/1")
+	request.Header.Set("User-Agent", "pizduk-geodata/1")
 	response, err := client.Do(request)
 	if err != nil {
 		return nil, err
@@ -601,7 +601,7 @@ func rollbackGeoData(ctx core.Context, container, code string, cause error, back
 			errorsFound = append(errorsFound, "restore "+asset.Name+": "+commandResultMessage(run))
 		}
 	}
-	verificationDirectory, tempErr := os.MkdirTemp("", "sindri-geodata-rollback-*")
+	verificationDirectory, tempErr := os.MkdirTemp("", "pizduk-geodata-rollback-*")
 	if tempErr != nil {
 		errorsFound = append(errorsFound, "verify restore: "+tempErr.Error())
 	} else {

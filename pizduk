@@ -1,0 +1,29 @@
+#!/usr/bin/env sh
+set -eu
+
+ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
+case "${1:-help}" in
+  init)
+    if [ ! -f "$ROOT_DIR/install.sh" ] || [ ! -f "$ROOT_DIR/go.mod" ]; then
+      echo "Pizduk repository files are missing from $ROOT_DIR" >&2
+      exit 2
+    fi
+    exec sh "$ROOT_DIR/install.sh" install
+    ;;
+  version)
+    echo "Pizduk 1.4.0"
+    echo "Protocol version: 1"
+    echo "Platform: bootstrap"
+    echo "Build: source"
+    ;;
+  help|--help|-h)
+    echo "Pizduk repository bootstrap"
+    echo
+    echo "Usage: ./pizduk init|version|help"
+    ;;
+  *)
+    echo "Bootstrap supports only: init, version, help" >&2
+    exit 2
+    ;;
+esac

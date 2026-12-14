@@ -11,8 +11,8 @@ import (
 	"sort"
 	"strings"
 
-	"sindri/internal/adapters"
-	"sindri/internal/core"
+	"pizduk/internal/adapters"
+	"pizduk/internal/core"
 )
 
 const nginxSitesAvailableDirectory = "/etc/nginx/sites-available"
@@ -65,7 +65,7 @@ func nginxConfigEdit(ctx core.Context, req core.Request, inputs map[string]inter
 		return nginxConfigEditFailure("NGINX_CONFIG_NOT_FOUND", fmt.Sprintf("%q is not a regular file in %s", selected, nginxSitesAvailableDirectory), "select", core.ExitInvalidCommand)
 	}
 	if !adapters.CommandExists("nano") {
-		return nginxConfigEditFailure("NANO_NOT_FOUND", "nano is not installed; run sindri mir or install nano", "edit", core.ExitPrecheckFailed)
+		return nginxConfigEditFailure("NANO_NOT_FOUND", "nano is not installed; run pizduk mir or install nano", "edit", core.ExitPrecheckFailed)
 	}
 
 	path := filepath.Join(directory, selected)

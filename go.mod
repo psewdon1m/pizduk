@@ -1,4 +1,4 @@
-module sindri
+module pizduk
 
 go 1.22
 

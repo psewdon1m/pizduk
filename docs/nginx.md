@@ -10,32 +10,32 @@ Nginx container for every service.
 Run host-changing commands with `sudo`:
 
 ```bash
-sudo sindri nginx install
-sudo sindri nginx status
-sudo sindri nginx conf
-sudo sindri nginx start
-sudo sindri nginx reload
-sudo sindri nginx stop
+sudo pizduk nginx install
+sudo pizduk nginx status
+sudo pizduk nginx conf
+sudo pizduk nginx start
+sudo pizduk nginx reload
+sudo pizduk nginx stop
 ```
 
 `install` installs only the Ubuntu `nginx` package. APT is non-interactive,
 package-lock waiting is bounded, and service calls have timeouts so the command
-cannot wait forever. Sindri keeps an existing Ubuntu default site or creates a
+cannot wait forever. Pizduk keeps an existing Ubuntu default site or creates a
 minimal one, enables it, installs standalone Certbot renewal hooks and leaves a
 fresh Nginx stopped. A service that was already active is not interrupted.
 An already active service receives a validated zero-downtime reload so updated
 Cloudflare ranges take effect immediately.
 
 If Nginx is already installed, `nginx install` does not run APT again; it only
-refreshes Sindri-managed configuration and reloads the active service.
+refreshes Pizduk-managed configuration and reloads the active service.
 
 `install` also writes
-`/etc/nginx/conf.d/sindri-cloudflare-real-ip.conf`. Sindri downloads and
+`/etc/nginx/conf.d/sindri-cloudflare-real-ip.conf`. Pizduk downloads and
 validates the current IPv4 and IPv6 proxy ranges from Cloudflare's official
 [`ips-v4`](https://www.cloudflare.com/ips-v4) and
 [`ips-v6`](https://www.cloudflare.com/ips-v6) endpoints. If that refresh is
 temporarily unavailable, it uses the validated range list embedded in the
-current Sindri release and records the fallback in the run log.
+current Pizduk release and records the fallback in the run log.
 
 Only those ranges are trusted for `CF-Connecting-IP`; direct clients cannot
 spoof that header. Nginx's `$remote_addr` and `$binary_remote_addr` consequently
@@ -44,18 +44,18 @@ logs, upstream `X-Real-IP`/`X-Forwarded-For` headers and the example's rate and
 connection limits therefore continue to operate per visitor instead of per
 Cloudflare edge address.
 
-Sindri manages the standard Ubuntu site paths:
+Pizduk manages the standard Ubuntu site paths:
 
 ```text
 /etc/nginx/sites-available/default
 /etc/nginx/sites-enabled/default -> /etc/nginx/sites-available/default
 ```
 
-Run `sindri nginx conf` to select and edit a regular file from
+Run `pizduk nginx conf` to select and edit a regular file from
 `sites-available`; when only one configuration exists it opens immediately.
-You can also use `sindri nginx conf default` to select it directly. Sindri
+You can also use `pizduk nginx conf default` to select it directly. Pizduk
 opens the selected configuration in `nano` and reports whether the file was
-changed. Then run `sindri nginx reload`.
+changed. Then run `pizduk nginx reload`.
 `start` and `reload` execute `nginx -t` first and leave the service unchanged
 when the complete configuration is invalid.
 
@@ -64,25 +64,25 @@ The repository includes a complete two-service example at
 installs it at `/usr/share/doc/sindri/examples/exocortex.conf`. Treat it as a
 template: replace both example domains, then copy the desired contents into
 `/etc/nginx/sites-available/default`. The example filename is not a
-configuration path used by Sindri.
+configuration path used by Pizduk.
 
 ## Certificates
 
 Certificate issuance uses Certbot standalone HTTP-01:
 
 ```bash
-sudo sindri nginx stop
-sudo sindri cert new kernel.example.com
-sudo sindri cert new perimetr.example.com
-sudo sindri nginx start
+sudo pizduk nginx stop
+sudo pizduk cert new kernel.example.com
+sudo pizduk cert new perimetr.example.com
+sudo pizduk nginx start
 ```
 
 `cert new` installs Certbot automatically when it is missing. DNS must already
 resolve to the VPS, TCP 80 must be reachable, and no process—including
-Nginx—may listen on port 80 during issuance. Sindri reports a clear error when
+Nginx—may listen on port 80 during issuance. Pizduk reports a clear error when
 Nginx is active instead of stopping it implicitly.
 
-Before installing Certbot or requesting a certificate, Sindri:
+Before installing Certbot or requesting a certificate, Pizduk:
 
 1. retries DNS resolution for the requested domain;
 2. retries resolution of `acme-v02.api.letsencrypt.org`;
@@ -90,9 +90,9 @@ Before installing Certbot or requesting a certificate, Sindri:
 4. runs APT and Certbot with `RES_OPTIONS="attempts:5 timeout:2"`.
 
 On failure, resolver target, `/etc/resolv.conf` and `resolvectl status` are
-written to the bounded Sindri run log. Sindri deliberately does not replace the
+written to the bounded Pizduk run log. Pizduk deliberately does not replace the
 server's DNS configuration automatically: forcing public resolvers can break
-private zones, VPNs and provider metadata. `sindri doctor` includes a lightweight
+private zones, VPNs and provider metadata. `pizduk doctor` includes a lightweight
 Let's Encrypt DNS check.
 
 For an Ubuntu host where `systemd-resolved` is genuinely misconfigured, inspect
@@ -118,7 +118,7 @@ loopback during that short edge interruption.
 After editing the default site or renewing a certificate manually, use:
 
 ```bash
-sudo sindri nginx reload
+sudo pizduk nginx reload
 ```
 
 Never copy TLS private keys into a service repository or container.
@@ -137,7 +137,7 @@ intercept `/.well-known/acme-challenge/` can still prevent validation. In that
 case temporarily disable proxying for issuance or move to a separately managed
 DNS-01 flow.
 
-Sindri restores real client addresses but does not automatically restrict UFW
+Pizduk restores real client addresses but does not automatically restrict UFW
 ports 80/443 to Cloudflare ranges. Such a restriction can hide the origin, but
 it is a separate firewall policy that must account for monitoring, trusted
 partners and certificate-validation traffic.

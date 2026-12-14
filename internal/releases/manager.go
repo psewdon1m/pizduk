@@ -15,12 +15,18 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"pizduk/internal/core"
 )
 
 const (
 	maxDownloadBytes   = 4 << 20
-	defaultManifestURL = "https://github.com/psewdon1m/sindri/releases/download/sindri-current/sindri-release-manifest.json"
+	defaultManifestURL = "https://github.com/psewdon1m/sindri/releases/download/pizduk-current/pizduk-release-manifest.json"
+	renamedManifestURL = "https://github.com/psewdon1m/pizduk/releases/download/pizduk-current/pizduk-release-manifest.json"
+	legacyManifestURL  = "https://github.com/psewdon1m/sindri/releases/download/sindri-current/sindri-release-manifest.json"
 )
+
+var errDownloadNotFound = errors.New("release download not found")
 
 type Installer struct {
 	URL    string `json:"url"`
@@ -46,33 +52,54 @@ type Manager struct {
 }
 
 func NewManager() Manager {
-	return Manager{Client: &http.Client{Timeout: 30 * time.Second}}
+	return Manager{Client: &http.Client{
+		Timeout: 30 * time.Second,
+		CheckRedirect: func(request *http.Request, previous []*http.Request) error {
+			if len(previous) >= 10 || (previous[0].URL.Scheme == "https" && request.URL.Scheme != "https") {
+				return errors.New("release download redirect rejected")
+			}
+			return validateRemoteURL(request.URL.String())
+		},
+	}}
 }
 
 func ManifestURL(product string) string {
-	if product != "sindri" {
+	if !isOwnProduct(product) {
 		return ""
 	}
-	if override := strings.TrimSpace(os.Getenv("SINDRI_MANIFEST_URL")); override != "" {
+	if override := strings.TrimSpace(core.ProductEnv("MANIFEST_URL")); override != "" {
 		return override
 	}
 	return defaultManifestURL
 }
 
+func isOwnProduct(product string) bool {
+	return product == core.ProductName || product == core.LegacyProductName
+}
+
 func (m Manager) Execute(ctx context.Context, product, action string) (Manifest, string, error) {
-	if product != "sindri" {
-		return Manifest{}, "", errors.New("Sindri only manages its own release lifecycle")
+	if !isOwnProduct(product) {
+		return Manifest{}, "", errors.New("Pizduk only manages its own release lifecycle")
 	}
 	manifestURL := ManifestURL(product)
-	if manifestURL == "" {
-		return Manifest{}, "", errors.New("Sindri release manifest URL is unavailable")
+	manifestURLs := []string{manifestURL}
+	if strings.TrimSpace(core.ProductEnv("MANIFEST_URL")) == "" {
+		manifestURLs = append(manifestURLs, renamedManifestURL, legacyManifestURL)
 	}
-	manifest, err := m.loadManifest(ctx, manifestURL)
+	var manifest Manifest
+	var err error
+	for _, candidate := range manifestURLs {
+		manifestURL = candidate
+		manifest, err = m.loadManifest(ctx, candidate)
+		if !errors.Is(err, errDownloadNotFound) {
+			break
+		}
+	}
 	if err != nil {
 		return Manifest{}, "", err
 	}
-	if manifest.Product != product {
-		return Manifest{}, "", fmt.Errorf("manifest product %q does not match %q", manifest.Product, product)
+	if !isOwnProduct(manifest.Product) {
+		return Manifest{}, "", fmt.Errorf("unsupported manifest product %q", manifest.Product)
 	}
 	installerPath, cleanup, err := m.downloadVerified(ctx, manifestURL, manifest.Installer)
 	if err != nil {
@@ -119,7 +146,7 @@ func (m Manager) downloadVerified(ctx context.Context, manifestURL string, insta
 	if actual != expected {
 		return "", func() {}, fmt.Errorf("installer checksum mismatch: expected %s, got %s", expected, actual)
 	}
-	file, err := os.CreateTemp("", "sindri-installer-*.sh")
+	file, err := os.CreateTemp("", "pizduk-installer-*.sh")
 	if err != nil {
 		return "", func() {}, err
 	}
@@ -151,6 +178,9 @@ func (m Manager) download(ctx context.Context, rawURL string) ([]byte, error) {
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, fmt.Errorf("%w: %s (HTTP 404)", errDownloadNotFound, rawURL)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("download %s returned HTTP %d", rawURL, resp.StatusCode)
 	}
@@ -159,7 +189,7 @@ func (m Manager) download(ctx context.Context, rawURL string) ([]byte, error) {
 
 func runInstaller(ctx context.Context, path, action string) (string, error) {
 	cmd := exec.CommandContext(ctx, "bash", path, action)
-	cmd.Env = append(os.Environ(), "SINDRI_MANAGED_INSTALL=1")
+	cmd.Env = append(os.Environ(), "PIZDUK_MANAGED_INSTALL=1", "SINDRI_MANAGED_INSTALL=1")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return strings.TrimSpace(string(output)), fmt.Errorf("installer failed: %w", err)
@@ -195,23 +225,4 @@ func resolveURL(baseURL, ref string) (string, error) {
 
 func LocalInstallerPath(product string) string {
 	return filepath.Join("/usr/lib", product, "install.sh")
-}
-
-func releaseManifestURL(repositoryURL, asset string) (string, error) {
-	repositoryURL = strings.TrimSuffix(strings.TrimSpace(repositoryURL), "/")
-	repositoryURL = strings.TrimSuffix(repositoryURL, ".git")
-	if err := validateRemoteURL(repositoryURL); err != nil {
-		return "", err
-	}
-	parsed, err := url.Parse(repositoryURL)
-	if err != nil {
-		return "", err
-	}
-	if parsed.RawQuery != "" || parsed.Fragment != "" || parsed.Hostname() == "" {
-		return "", errors.New("repository URL is invalid")
-	}
-	parsed.Path = strings.TrimSuffix(parsed.Path, "/") +
-		"/releases/download/sindri-current/" + url.PathEscape(asset)
-	parsed.RawPath = ""
-	return parsed.String(), nil
 }

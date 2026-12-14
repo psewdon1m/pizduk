@@ -1,6 +1,6 @@
 # Shutdown and Recovery
 
-`sindri shutdown` is a reversible network lockdown operation. It does not power off the operating system.
+`pizduk shutdown` is a reversible network lockdown operation. It does not power off the operating system.
 
 The planned operation:
 
@@ -10,7 +10,7 @@ The planned operation:
 4. Reduce externally exposed network surface.
 5. Store recovery state.
 
-`sindri recovery` restores the latest shutdown recovery bundle.
+`pizduk recovery` restores the latest shutdown recovery bundle.
 
 The real operation captures Docker workload state, active services, UFW rules
 and policy in a recovery bundle before applying the lockdown. Only one active

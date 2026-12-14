@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"sindri/internal/adapters"
-	"sindri/internal/core"
+	"pizduk/internal/adapters"
+	"pizduk/internal/core"
 )
 
 func TestParseVLESSProfileSupportsRealityVisionAndDecodedName(t *testing.T) {

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 1.4.0 - 2026-12-14
+
+- Introduce Pizduk as the primary command and retain the Sindri CLI and
+  environment names for the first migration release.
+- Upgrade the existing `sindri` package in place and keep its configuration,
+  logs, history, managed resource inventory and recovery state.
+- Publish both discovery manifests for the same verified Debian package. The
+  versioned installer pins the package to its release URL and SHA-256.
+
 ## 1.3.3 - 2026-09-14
 
 - Stream child-command output above the fixed bottom CLI progress line and

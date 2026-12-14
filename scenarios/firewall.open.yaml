@@ -4,7 +4,7 @@ scenario:
   cli:
     module: firewall
     action: open
-    usage: sindri firewall open [port] [protocol]
+    usage: pizduk firewall open [port] [protocol]
   title: Open firewall port
   description: Add an allow rule to UFW.
   supported_systems:
