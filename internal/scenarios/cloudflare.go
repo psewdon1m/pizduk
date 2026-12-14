@@ -121,7 +121,7 @@ func fetchCloudflareCIDRs(ctx context.Context, client *http.Client, endpoint str
 
 func cloudflareRealIPConfig(ranges []string, source string) []byte {
 	var body strings.Builder
-	body.WriteString("# Managed by Sindri. Do not edit manually.\n")
+	body.WriteString("# Managed by Pizduk. Do not edit manually.\n")
 	body.WriteString("# Trusted Cloudflare HTTP proxy ranges: " + source + "\n")
 	for _, network := range ranges {
 		fmt.Fprintf(&body, "set_real_ip_from %s;\n", network)

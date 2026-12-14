@@ -97,7 +97,7 @@ func TestRoutingScriptInIsolatedNetworkNamespace(t *testing.T) {
 			t.Fatalf("routing %s failed: %v\n%s", action, err, output)
 		}
 	}
-	if err := exec.Command("nft", "list", "table", "inet", "sindri_xray").Run(); err == nil {
+	if err := exec.Command("nft", "list", "table", "inet", "pizduk_xray").Run(); err == nil {
 		t.Fatal("routing table remains after off")
 	}
 }

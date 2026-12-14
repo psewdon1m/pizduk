@@ -55,7 +55,7 @@ const (
 	makeReadyAptCommandTimeout = 2 * time.Hour
 	serviceCommandTimeout      = 45 * time.Second
 	certbotCommandTimeout      = 15 * time.Minute
-	fail2banJailPath           = "/etc/fail2ban/jail.d/90-sindri-sshd.local"
+	fail2banJailPath           = "/etc/fail2ban/jail.d/90-pizduk-sshd.local"
 	fail2banReadyAttempts      = 20
 	fail2banReadyInterval      = 500 * time.Millisecond
 )
@@ -129,7 +129,7 @@ func makeReady(ctx core.Context, _ core.Request, _ map[string]interface{}) core.
 			return commandFailed("MAKE_READY_FAILED", command.step, run)
 		}
 	}
-	journalPath := hostPath(ctx.Env, "/etc/systemd/journald.conf.d/90-sindri-limits.conf")
+	journalPath := hostPath(ctx.Env, "/etc/systemd/journald.conf.d/90-pizduk-limits.conf")
 	if err := atomicWrite(journalPath, []byte("[Journal]\nSystemMaxUse=256M\nRuntimeMaxUse=64M\n"), 0644); err != nil {
 		return failed("JOURNAL_CONFIGURATION_FAILED", err.Error(), core.ExitGeneralFailure)
 	}
@@ -386,7 +386,7 @@ func dockerInstall(ctx core.Context, _ core.Request, _ map[string]interface{}) c
 		if err := json.Unmarshal(body, &daemon); err != nil {
 			return failed("DOCKER_CONFIGURATION_INVALID", err.Error(), core.ExitPrecheckFailed)
 		}
-		_ = os.WriteFile(daemonPath+".sindri.bak", body, 0600)
+		_ = os.WriteFile(daemonPath+".pizduk.bak", body, 0600)
 	}
 	daemon["log-driver"] = "local"
 	daemon["log-opts"] = map[string]interface{}{"max-size": "10m", "max-file": "5"}
@@ -463,9 +463,9 @@ func dockerUninstall(ctx core.Context, _ core.Request, _ map[string]interface{})
 const (
 	nginxSiteAvailable = "/etc/nginx/sites-available/default"
 	nginxSiteEnabled   = "/etc/nginx/sites-enabled/default"
-	nginxCloudflareIP  = "/etc/nginx/conf.d/sindri-cloudflare-real-ip.conf"
-	nginxCertbotPre    = "/etc/letsencrypt/renewal-hooks/pre/sindri-nginx"
-	nginxCertbotPost   = "/etc/letsencrypt/renewal-hooks/post/sindri-nginx"
+	nginxCloudflareIP  = "/etc/nginx/conf.d/pizduk-cloudflare-real-ip.conf"
+	nginxCertbotPre    = "/etc/letsencrypt/renewal-hooks/pre/pizduk-nginx"
+	nginxCertbotPost   = "/etc/letsencrypt/renewal-hooks/post/pizduk-nginx"
 )
 
 func nginxInstall(ctx core.Context, _ core.Request, _ map[string]interface{}) core.Result {
@@ -542,7 +542,7 @@ func nginxInstall(ctx core.Context, _ core.Request, _ map[string]interface{}) co
 
 	preHook := `#!/bin/sh
 set -eu
-marker=/run/sindri-nginx-certbot-was-running
+marker=/run/pizduk-nginx-certbot-was-running
 if systemctl is-active --quiet nginx; then
   : >"$marker"
   timeout 45s systemctl stop nginx
@@ -550,7 +550,7 @@ fi
 `
 	postHook := `#!/bin/sh
 set -eu
-marker=/run/sindri-nginx-certbot-was-running
+marker=/run/pizduk-nginx-certbot-was-running
 if [ -f "$marker" ]; then
   rm -f "$marker"
   timeout 45s systemctl start nginx
@@ -754,7 +754,7 @@ func nginxUninstall(ctx core.Context, _ core.Request, _ map[string]interface{}) 
 			break
 		}
 	}
-	for _, item := range []string{nginxCertbotPre, nginxCertbotPost, "/run/sindri-nginx-certbot-was-running"} {
+	for _, item := range []string{nginxCertbotPre, nginxCertbotPost, "/run/pizduk-nginx-certbot-was-running"} {
 		if fileExists(hostPath(ctx.Env, item)) {
 			filesPresent = true
 		}
@@ -780,7 +780,7 @@ func nginxUninstall(ctx core.Context, _ core.Request, _ map[string]interface{}) 
 			return failed("NGINX_UNINSTALL_FAILED", item+": "+err.Error(), core.ExitGeneralFailure)
 		}
 	}
-	for _, item := range []string{nginxCertbotPre, nginxCertbotPost, "/run/sindri-nginx-certbot-was-running"} {
+	for _, item := range []string{nginxCertbotPre, nginxCertbotPost, "/run/pizduk-nginx-certbot-was-running"} {
 		if err := os.Remove(hostPath(ctx.Env, item)); err != nil && !os.IsNotExist(err) {
 			return failed("NGINX_UNINSTALL_FAILED", item+": "+err.Error(), core.ExitGeneralFailure)
 		}
@@ -1301,7 +1301,7 @@ func exterminatusHost(ctx core.Context, req core.Request, _ map[string]interface
 func captureRecoveryBundle(ctx core.Context) recoveryBundle {
 	hostname, _ := os.Hostname()
 	bundle := recoveryBundle{
-		Schema:         "sindri.shutdown-recovery.v1",
+		Schema:         "pizduk.shutdown-recovery.v1",
 		CreatedAt:      time.Now().UTC().Format(time.RFC3339),
 		Hostname:       hostname,
 		UFWInstalled:   adapters.CommandExists("ufw"),
@@ -1403,6 +1403,9 @@ func restoreRecoveryBundle(ctx core.Context, bundle recoveryBundle) *core.Result
 		_ = adapters.Run(ctx, "sysctl", "-w", "net.ipv6.icmp.echo_ignore_all="+bundle.IPv6ICMPIgnore)
 	}
 	for _, service := range bundle.RunningServices {
+		if service == oldRoutingUnit {
+			service = xrayRoutingServiceName
+		}
 		if run := runSystemctl(ctx, "start", service); run.ExitCode != 0 {
 			result := commandFailed("RECOVERY_FAILED", "services", run)
 			return &result
@@ -1444,7 +1447,7 @@ func loadActiveRecovery(env core.Environment) (recoveryPointer, recoveryBundle, 
 		result := failed("RECOVERY_STATE_CORRUPTED", "Recovery checksum mismatch", core.ExitRecoveryStateCorrupted)
 		return pointer, bundle, &result
 	}
-	if err := json.Unmarshal(bundleBody, &bundle); err != nil || bundle.Schema != "sindri.shutdown-recovery.v1" {
+	if err := json.Unmarshal(bundleBody, &bundle); err != nil || (bundle.Schema != "sindri.shutdown-recovery.v1" && bundle.Schema != "pizduk.shutdown-recovery.v1") {
 		result := failed("RECOVERY_STATE_CORRUPTED", "Recovery bundle is invalid", core.ExitRecoveryStateCorrupted)
 		return pointer, bundle, &result
 	}

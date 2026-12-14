@@ -16,7 +16,7 @@ import (
 	"pizduk/internal/releases"
 )
 
-func NewRegistry(version string, protocolVersion string, buildID string, invokedProduct string) *core.Registry {
+func NewRegistry(version string, protocolVersion string, buildID string) *core.Registry {
 	r := core.NewRegistry()
 	addMeta(r, version, protocolVersion, buildID)
 	addSystem(r)
@@ -28,7 +28,7 @@ func NewRegistry(version string, protocolVersion string, buildID string, invoked
 	addNginx(r)
 	addUsers(r)
 	addCerts(r)
-	addReleaseManagement(r, invokedProduct)
+	addReleaseManagement(r)
 	return r
 }
 
@@ -88,8 +88,8 @@ func addNginx(r *core.Registry) {
 	}, nginxUninstall))
 }
 
-func addReleaseManagement(r *core.Registry, invokedProduct string) {
-	addManagedReleaseScenario(r, "meta.update", []string{"update"}, "pizduk update", "Update Pizduk to the latest release", invokedProduct, "update", core.RiskChange)
+func addReleaseManagement(r *core.Registry) {
+	addManagedReleaseScenario(r, "meta.update", []string{"update"}, "pizduk update", "Update Pizduk to the latest release", core.ProductName, "update", core.RiskChange)
 }
 
 func addManagedReleaseScenario(r *core.Registry, id string, cli []string, usage, title, product, action string, risk core.Risk) {
@@ -408,7 +408,7 @@ func addXray(r *core.Registry) {
 		Risk: core.RiskRead, ReadOnly: true, Handler: xrayStatus,
 	})
 	configScenario := hostScenario("xray.config", []string{"xray", "config"}, "pizduk xray config", "Edit and validate VLESS profiles", core.RiskChange, xrayConfigEditSteps, xrayConfigEdit)
-	configScenario.Description = "Opens /etc/sindri/xray/profiles.vless in nano; enter one VLESS URL per line. Invalid edits are rolled back."
+	configScenario.Description = "Opens /etc/pizduk/xray/profiles.vless in nano; enter one VLESS URL per line. Invalid edits are rolled back."
 	configScenario.Interactive = true
 	r.Add(configScenario)
 	r.Add(hostScenario("xray.on", []string{"xray", "on"}, "pizduk xray on [profile]", "Enable fail-closed transparent proxying for the host and Docker", core.RiskChange, []core.StepSpec{
@@ -420,7 +420,7 @@ func addXray(r *core.Registry) {
 	}, xrayOn, core.InputSpec{Name: "profile", Position: 1, Type: core.InputString}))
 	r.Add(hostScenario("xray.off", []string{"xray", "off"}, "pizduk xray off", "Disable transparent proxying and restore direct connectivity", core.RiskDangerous, []core.StepSpec{
 		{ID: "service", Name: "Stop and disable Xray"},
-		{ID: "routing", Name: "Remove Sindri TPROXY routing"},
+		{ID: "routing", Name: "Remove Pizduk TPROXY routing"},
 		{ID: "verify", Name: "Verify direct connectivity is restored"},
 	}, xrayOff))
 	r.Add(hostScenario("xray.uninstall", []string{"xray", "uninstall"}, "pizduk xray uninstall", "Uninstall Xray and remove all Pizduk Xray files", core.RiskDangerous, []core.StepSpec{

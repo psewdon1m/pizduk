@@ -69,7 +69,7 @@ func TestXrayManagedLifecycleKeepsRoutingFailClosed(t *testing.T) {
 	if enabled.Data["fail_closed"] != true || enabled.Data["docker_traffic"] != true || enabled.Data["dns"] != true {
 		t.Fatalf("Xray transparent mode data = %#v", enabled.Data)
 	}
-	if !fileExists(filepath.Join(os.Getenv("FAKE_STATE_DIR"), "nft-sindri-xray")) {
+	if !fileExists(filepath.Join(os.Getenv("FAKE_STATE_DIR"), "nft-pizduk-xray")) {
 		t.Fatal("fail-closed nftables table was not activated")
 	}
 	generated, err := os.ReadFile(hostPath(env, xrayGeneratedConfig))
@@ -86,7 +86,7 @@ func TestXrayManagedLifecycleKeepsRoutingFailClosed(t *testing.T) {
 	if failedStart.Status != core.StatusFailed || failedStart.Error == nil || failedStart.Error.Code != "XRAY_START_FAILED" || failedStart.Data["fail_closed"] != true {
 		t.Fatalf("failed Xray start = %#v", failedStart)
 	}
-	if !fileExists(filepath.Join(os.Getenv("FAKE_STATE_DIR"), "nft-sindri-xray")) {
+	if !fileExists(filepath.Join(os.Getenv("FAKE_STATE_DIR"), "nft-pizduk-xray")) {
 		t.Fatal("fail-closed nftables table disappeared after Xray failed")
 	}
 	failedStatus := xrayStatus(ctx, core.Request{}, nil)
@@ -99,7 +99,7 @@ func TestXrayManagedLifecycleKeepsRoutingFailClosed(t *testing.T) {
 
 	disabled := xrayOff(ctx, core.Request{}, nil)
 	assertResult(t, "xray off", disabled, core.StatusSuccess)
-	if fileExists(filepath.Join(os.Getenv("FAKE_STATE_DIR"), "nft-sindri-xray")) || loadXrayRuntimeState(env).Enabled {
+	if fileExists(filepath.Join(os.Getenv("FAKE_STATE_DIR"), "nft-pizduk-xray")) || loadXrayRuntimeState(env).Enabled {
 		t.Fatal("Xray routing remained active after xray off")
 	}
 
@@ -254,9 +254,9 @@ case "$name" in
   groupdel) rm -f "$state/group-${1:-}" ;;
   chown|ip) exit 0 ;;
   nft)
-    if [ "${1:-}" = "-f" ]; then cat >/dev/null; : >"$state/nft-sindri-xray"; exit 0; fi
-    if [ "${1:-}" = delete ]; then rm -f "$state/nft-sindri-xray"; exit 0; fi
-    if [ "${1:-}" = list ]; then [ -f "$state/nft-sindri-xray" ]; exit $?; fi
+    if [ "${1:-}" = "-f" ]; then cat >/dev/null; : >"$state/nft-pizduk-xray"; exit 0; fi
+    if [ "${1:-}" = delete ]; then rm -f "$state/nft-pizduk-xray"; exit 0; fi
+    if [ "${1:-}" = list ]; then [ -f "$state/nft-pizduk-xray" ]; exit $?; fi
     ;;
   systemctl)
     action=${1:-}
@@ -272,7 +272,7 @@ case "$name" in
       restart|start)
         service=
         for argument in "$@"; do service=$argument; done
-        if [ "$service" = "sindri-xray-routing.service" ]; then "$FAKE_HOST_ROOT/usr/local/lib/sindri/xray-routing" on; fi
+        if [ "$service" = "pizduk-xray-routing.service" ]; then "$FAKE_HOST_ROOT/usr/local/lib/pizduk/xray-routing" on; fi
 		if [ "$service" = "xray.service" ] && [ "${FAKE_XRAY_START_FAIL:-}" = "1" ]; then
 		  rm -f "$state/active-$service"
 		  exit 1
@@ -282,7 +282,7 @@ case "$name" in
       stop)
         service=
         for argument in "$@"; do service=$argument; done
-        if [ "$service" = "sindri-xray-routing.service" ]; then "$FAKE_HOST_ROOT/usr/local/lib/sindri/xray-routing" off; fi
+        if [ "$service" = "pizduk-xray-routing.service" ]; then "$FAKE_HOST_ROOT/usr/local/lib/pizduk/xray-routing" off; fi
         rm -f "$state/active-$service"
         ;;
       is-active)

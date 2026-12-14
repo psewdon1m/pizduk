@@ -5,11 +5,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	osexec "os/exec"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,7 +23,7 @@ import (
 )
 
 var (
-	version         = "1.4.0"
+	version         = "1.5.0"
 	protocolVersion = "1"
 	buildID         = "source"
 )
@@ -45,13 +45,19 @@ const (
 )
 
 func main() {
-	product := invokedProduct(os.Args[0])
-	registry := scenarios.NewRegistry(version, protocolVersion, buildID, product)
+	registry := scenarios.NewRegistry(version, protocolVersion, buildID)
 	env := core.NewEnvironment(version, protocolVersion, buildID)
 	stdoutColor := terminalColorEnabled(os.Stdout)
 	stderrColor := terminalColorEnabled(os.Stderr)
 
 	args, testMode := stripGlobalFlags(os.Args[1:])
+	if len(args) > 0 && args[0] == "__migrate" {
+		os.Exit(runMigrationCommand(env, args[1:]))
+	}
+	if len(args) == 1 && args[0] == "--version" {
+		fmt.Printf("Pizduk %s\nProtocol version: %s\nBuild: %s\n", version, protocolVersion, buildID)
+		return
+	}
 	if len(args) == 0 {
 		printFramed(os.Stdout, stdoutColor, func(w io.Writer) {
 			printHelpWithColor(w, registry, stdoutColor)
@@ -60,7 +66,9 @@ func main() {
 	}
 
 	if args[0] == "machine" {
-		code := machine.Handle(context.Background(), os.Stdin, os.Stdout, registry, env)
+		code := machine.Handle(context.Background(), os.Stdin, os.Stdout, registry, env, func(ctx context.Context) error {
+			return waitForNameMigration(ctx, env)
+		})
 		os.Exit(code)
 	}
 
@@ -82,6 +90,10 @@ func main() {
 			printHelpWithColor(w, registry, stderrColor)
 		})
 		os.Exit(core.ExitInvalidCommand)
+	}
+	if err := waitForNameMigration(context.Background(), env); err != nil {
+		fmt.Fprintf(os.Stderr, "Pizduk migration: %v\n", err)
+		os.Exit(core.ExitPrecheckFailed)
 	}
 
 	inputs := core.PositionalInputs(match.Scenario, positional)
@@ -133,16 +145,51 @@ func main() {
 		result = executeCLI(context.Background(), registry, env, match.Scenario, req, interactive, stderrColor)
 	}
 	printFramed(os.Stdout, stdoutColor, func(w io.Writer) {
-		printResultWithColor(w, result, stdoutColor, product)
+		printResultWithColor(w, result, stdoutColor)
 	})
 	os.Exit(result.ExitCode)
 }
 
-func invokedProduct(executable string) string {
-	if strings.TrimSuffix(filepath.Base(executable), ".exe") == core.LegacyProductName {
-		return core.LegacyProductName
+func runMigrationCommand(env core.Environment, args []string) int {
+	var err error
+	switch {
+	case len(args) == 0:
+		err = scenarios.MigrateName(context.Background(), env, false)
+	case len(args) == 1 && args[0] == "--check":
+		err = scenarios.MigrateName(context.Background(), env, true)
+	case len(args) == 1 && args[0] == "--wait":
+		err = waitForNameMigration(context.Background(), env)
+	default:
+		return core.ExitInvalidCommand
 	}
-	return core.ProductName
+	if err == nil {
+		return core.ExitSuccess
+	}
+	if errors.Is(err, core.ErrMigrationBusy) {
+		return 75
+	}
+	fmt.Fprintf(os.Stderr, "Pizduk migration: %v\n", err)
+	return core.ExitPrecheckFailed
+}
+
+func waitForNameMigration(ctx context.Context, env core.Environment) error {
+	deadline := time.NewTimer(90 * time.Second)
+	defer deadline.Stop()
+	retry := time.NewTicker(250 * time.Millisecond)
+	defer retry.Stop()
+	for {
+		err := scenarios.MigrateName(ctx, env, false)
+		if !errors.Is(err, core.ErrMigrationBusy) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-deadline.C:
+			return err
+		case <-retry.C:
+		}
+	}
 }
 
 func terminalColorEnabled(file *os.File) bool {
@@ -572,16 +619,12 @@ func formatCLIPaths(paths [][]string) []string {
 }
 
 func printResult(w io.Writer, result core.Result) {
-	printResultWithColor(w, result, false, core.ProductName)
+	printResultWithColor(w, result, false)
 }
 
-func printResultWithColor(w io.Writer, result core.Result, color bool, product string) {
+func printResultWithColor(w io.Writer, result core.Result, color bool) {
 	if result.Action == "meta.version" && result.Status == core.StatusSuccess {
-		name := "Pizduk"
-		if product == core.LegacyProductName {
-			name = "Sindri"
-		}
-		fmt.Fprintln(w, colorize(color, toneGood, fmt.Sprintf("%s %s", name, result.Data["version"])))
+		fmt.Fprintln(w, colorize(color, toneGood, fmt.Sprintf("Pizduk %s", result.Data["version"])))
 		fmt.Fprintf(w, "Protocol version: %s\n", result.Data["protocol_version"])
 		fmt.Fprintf(w, "Platform: %s\n", result.Data["platform"])
 		fmt.Fprintf(w, "Build: %s\n", result.Data["build"])

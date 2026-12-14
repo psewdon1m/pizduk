@@ -103,7 +103,7 @@ func xrayInstall(ctx core.Context, _ core.Request, _ map[string]interface{}) cor
 	if err := os.MkdirAll(hostPath(ctx.Env, xrayProfilesDirectory), 0700); err != nil {
 		return failed("XRAY_INSTALL_FAILED", err.Error(), core.ExitGeneralFailure)
 	}
-	marker := []byte("{\n  \"schema\": 1,\n  \"owner\": \"sindri\"\n}\n")
+	marker := []byte("{\n  \"schema\": 1,\n  \"owner\": \"pizduk\"\n}\n")
 	if err := atomicWrite(hostPath(ctx.Env, xrayManagedMarkerPath), marker, 0600); err != nil {
 		return failed("XRAY_INSTALL_FAILED", err.Error(), core.ExitGeneralFailure)
 	}
@@ -315,7 +315,7 @@ func xrayStatus(ctx core.Context, _ core.Request, _ map[string]interface{}) core
 		return success("An unmanaged Xray installation is present", false, map[string]interface{}{"installed": true, "managed": false})
 	}
 	serviceActive := runSystemctl(ctx, "is-active", "--quiet", xrayServiceName).ExitCode == 0
-	routingActive := adapters.Run(ctx, "nft", "list", "table", "inet", "sindri_xray").ExitCode == 0
+	routingActive := adapters.Run(ctx, "nft", "list", "table", "inet", "pizduk_xray").ExitCode == 0
 	state := loadXrayRuntimeState(ctx.Env)
 	profiles, profileErr := loadXrayProfiles(ctx.Env)
 	profileNames := []string{}
@@ -387,7 +387,7 @@ func xrayUninstall(ctx core.Context, _ core.Request, _ map[string]interface{}) c
 			return commandFailed("XRAY_UNINSTALL_FAILED", "remove_routing", run)
 		}
 	} else {
-		_ = adapters.Run(ctx, "nft", "delete", "table", "inet", "sindri_xray")
+		_ = adapters.Run(ctx, "nft", "delete", "table", "inet", "pizduk_xray")
 		removeXrayPolicyRouting(ctx)
 	}
 	files := []string{
@@ -417,7 +417,7 @@ func xrayUninstall(ctx core.Context, _ core.Request, _ map[string]interface{}) c
 		}
 	}
 	_ = runSystemctl(ctx, "daemon-reload")
-	if fileExists(hostPath(ctx.Env, xrayBinaryPath)) || adapters.Run(ctx, "nft", "list", "table", "inet", "sindri_xray").ExitCode == 0 {
+	if fileExists(hostPath(ctx.Env, xrayBinaryPath)) || adapters.Run(ctx, "nft", "list", "table", "inet", "pizduk_xray").ExitCode == 0 {
 		return failed("XRAY_UNINSTALL_VERIFY_FAILED", "Xray binary or routing table is still present", core.ExitVerificationFailed)
 	}
 	resources := loadManaged(ctx.Env)
@@ -461,7 +461,7 @@ func disableXray(ctx core.Context) *core.Result {
 			return &result
 		}
 	}
-	if adapters.Run(ctx, "nft", "list", "table", "inet", "sindri_xray").ExitCode == 0 {
+	if adapters.Run(ctx, "nft", "list", "table", "inet", "pizduk_xray").ExitCode == 0 {
 		result := failed("XRAY_OFF_VERIFY_FAILED", "Pizduk Xray nftables table is still active", core.ExitVerificationFailed)
 		return &result
 	}
@@ -507,13 +507,13 @@ func installXrayServiceFiles(ctx core.Context) error {
 Description=Pizduk Xray transparent proxy
 Documentation=https://xtls.github.io/
 Wants=network-online.target
-After=network-online.target sindri-xray-routing.service
-Requires=sindri-xray-routing.service
+After=network-online.target pizduk-xray-routing.service
+Requires=pizduk-xray-routing.service
 
 [Service]
 Type=simple
-User=sindri-xray
-Group=sindri-xray
+User=pizduk-xray
+Group=pizduk-xray
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
 AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
 NoNewPrivileges=true
@@ -541,8 +541,8 @@ Conflicts=shutdown.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/local/lib/sindri/xray-routing on
-ExecStop=/usr/local/lib/sindri/xray-routing off
+ExecStart=/usr/local/lib/pizduk/xray-routing on
+ExecStop=/usr/local/lib/pizduk/xray-routing off
 
 [Install]
 WantedBy=network-pre.target
@@ -561,7 +561,7 @@ func xrayRoutingScript() string {
 set -eu
 
 remove_rules() {
-  nft delete table inet sindri_xray 2>/dev/null || true
+  nft delete table inet pizduk_xray 2>/dev/null || true
   ip rule del priority 10030 2>/dev/null || true
   ip route flush table 10030 2>/dev/null || true
   if [ -f /proc/net/if_inet6 ]; then
@@ -573,7 +573,7 @@ remove_rules() {
 case "${1:-}" in
   on)
     remove_rules
-    xray_uid=$(id -u sindri-xray)
+    xray_uid=$(id -u pizduk-xray)
     ip rule add priority 10030 fwmark 0x1eaf table 10030
     ip route add local 0.0.0.0/0 dev lo table 10030
     if [ -f /proc/net/if_inet6 ]; then
@@ -581,7 +581,7 @@ case "${1:-}" in
       ip -6 route add local ::/0 dev lo table 10031
     fi
     if ! nft -f - <<EOF
-table inet sindri_xray {
+table inet pizduk_xray {
   chain prerouting {
     type filter hook prerouting priority mangle; policy accept;
     ct direction reply return
@@ -623,7 +623,7 @@ EOF
     remove_rules
     ;;
   status)
-    nft list table inet sindri_xray >/dev/null
+    nft list table inet pizduk_xray >/dev/null
     ;;
   *)
     echo "usage: $0 on|off|status" >&2

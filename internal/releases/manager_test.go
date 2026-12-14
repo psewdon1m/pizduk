@@ -11,28 +11,23 @@ import (
 )
 
 func TestManagerDownloadsAndVerifiesInstaller(t *testing.T) {
-	installer := []byte("#!/usr/bin/env bash\nprintf 'managed:%s:%s:%s' \"$1\" \"${PIZDUK_MANAGED_INSTALL:-}\" \"${SINDRI_MANAGED_INSTALL:-}\"\n")
+	installer := []byte("#!/usr/bin/env bash\nprintf 'managed:%s:%s' \"$1\" \"${PIZDUK_MANAGED_INSTALL:-}\"\n")
 	sum := sha256.Sum256(installer)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/install.sh" {
 			_, _ = w.Write(installer)
 			return
 		}
-		_, _ = fmt.Fprintf(w, `{"schema_version":1,"product":%q,"version":"1.2.3","repository":{"url":"https://github.com/example/sindri","ref":"v1.2.3","path":"."},"installer":{"url":"/install.sh","sha256":"%s"}}`, r.URL.Query().Get("product"), hex.EncodeToString(sum[:]))
+		_, _ = fmt.Fprintf(w, `{"schema_version":1,"product":"pizduk","version":"1.2.3","repository":{"url":"https://github.com/example/pizduk","ref":"v1.2.3","path":"."},"installer":{"url":"/install.sh","sha256":"%s"}}`, hex.EncodeToString(sum[:]))
 	}))
 	defer server.Close()
-	for _, pair := range []struct{ invoked, published string }{{"sindri", "pizduk"}, {"pizduk", "sindri"}} {
-		t.Run(pair.invoked, func(t *testing.T) {
-			t.Setenv("SINDRI_MANIFEST_URL", "https://example.invalid")
-			t.Setenv("PIZDUK_MANIFEST_URL", server.URL+"/manifest.json?product="+pair.published)
-			manifest, output, err := (Manager{Client: server.Client()}).Execute(context.Background(), pair.invoked, "update")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if manifest.Version != "1.2.3" || manifest.Product != pair.published || output != "managed:update:1:1" {
-				t.Fatalf("unexpected result: %#v %q", manifest, output)
-			}
-		})
+	t.Setenv("PIZDUK_MANIFEST_URL", server.URL+"/manifest.json")
+	manifest, output, err := (Manager{Client: server.Client()}).Execute(context.Background(), "pizduk", "update")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manifest.Version != "1.2.3" || manifest.Product != "pizduk" || output != "managed:update:1" {
+		t.Fatalf("unexpected result: %#v %q", manifest, output)
 	}
 }
 
@@ -42,31 +37,30 @@ func TestManagerRejectsChecksumMismatch(t *testing.T) {
 			_, _ = w.Write([]byte("unsafe"))
 			return
 		}
-		_, _ = w.Write([]byte(`{"schema_version":1,"product":"sindri","version":"1.0.0","repository":{"url":"https://github.com/example/sindri","ref":"v1.0.0","path":"sindri"},"installer":{"url":"/install.sh","sha256":"00"}}`))
+		_, _ = w.Write([]byte(`{"schema_version":1,"product":"pizduk","version":"1.0.0","repository":{"url":"https://github.com/example/pizduk","ref":"v1.0.0","path":"."},"installer":{"url":"/install.sh","sha256":"00"}}`))
 	}))
 	defer server.Close()
-	t.Setenv("SINDRI_MANIFEST_URL", server.URL+"/manifest.json")
-	t.Setenv("PIZDUK_MANIFEST_URL", "")
+	t.Setenv("PIZDUK_MANIFEST_URL", server.URL+"/manifest.json")
 
-	_, _, err := (Manager{Client: server.Client()}).Execute(context.Background(), "sindri", "update")
+	_, _, err := (Manager{Client: server.Client()}).Execute(context.Background(), "pizduk", "update")
 	if err == nil {
 		t.Fatal("expected checksum validation error")
 	}
 }
 
 func TestManifestURLUsesOwnReleaseManifestAndRejectsAgentLifecycle(t *testing.T) {
-	t.Setenv("SINDRI_MANIFEST_URL", "")
+	t.Setenv("SINDRI_MANIFEST_URL", "https://legacy.invalid")
 	t.Setenv("PIZDUK_MANIFEST_URL", "")
-	got := ManifestURL("sindri")
+	got := ManifestURL("pizduk")
 	want := defaultManifestURL
 	if got != want {
 		t.Fatalf("manifest URL mismatch: got %q want %q", got, want)
 	}
-	if ManifestURL("agent-node") != "" {
-		t.Fatal("Sindri must not expose an Agent release manifest")
+	if ManifestURL("agent-node") != "" || ManifestURL("sindri") != "" {
+		t.Fatal("Pizduk exposed a manifest for a different product")
 	}
 	if _, _, err := NewManager().Execute(context.Background(), "agent-node", "update"); err == nil {
-		t.Fatal("Sindri must reject Agent lifecycle operations")
+		t.Fatal("Pizduk must reject Agent lifecycle operations")
 	}
 }
 

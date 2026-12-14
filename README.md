@@ -48,29 +48,28 @@ host Xray commands manage only Pizduk's transparent outbound proxy.
 
 ## Production installation
 
-Pizduk 1.4 is the transition release from Sindri. On a server with Sindri
-1.3.3, run `sudo sindri update`, then check `pizduk version`.
-Both command names share the same binary, configuration, history and backups.
+To upgrade a server running the 1.4.0 transition release, run
+`sudo pizduk update` and then `sudo pizduk version`. The second command waits
+for any remaining state migration.
 
 For a fresh installation, download the prebuilt package with the installer.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/psewdon1m/sindri/main/install.sh | sudo sh -s -- install
+curl -fsSL https://raw.githubusercontent.com/psewdon1m/pizduk/main/install.sh | sudo sh -s -- install
 ```
 
 The installer validates Ubuntu/amd64, downloads the `.deb` over HTTPS, checks
-its SHA-256 and runs `pizduk init`. Go is not installed on the target VPS.
+its SHA-256 and initializes Pizduk. Go is not required on the target VPS.
 
-Use `sudo pizduk update` for subsequent updates. The installed Debian package
-is still named `sindri` during the transition. See [Installation](docs/installation.md)
-for environment settings and the release channels.
+The Debian package and executable are named `pizduk`. See the
+[installation guide](docs/installation.md) for runtime paths and migration checks.
 
 ## Build
 
 ```bash
 make test
 make build
-make deb VERSION=1.4.0
+make deb VERSION=1.5.0
 ```
 
 The local development machine must have Go installed. The target runtime does not need Go when installed from the built package.

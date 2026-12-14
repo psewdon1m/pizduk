@@ -30,7 +30,7 @@ If Nginx is already installed, `nginx install` does not run APT again; it only
 refreshes Pizduk-managed configuration and reloads the active service.
 
 `install` also writes
-`/etc/nginx/conf.d/sindri-cloudflare-real-ip.conf`. Pizduk downloads and
+`/etc/nginx/conf.d/pizduk-cloudflare-real-ip.conf`. Pizduk downloads and
 validates the current IPv4 and IPv6 proxy ranges from Cloudflare's official
 [`ips-v4`](https://www.cloudflare.com/ips-v4) and
 [`ips-v6`](https://www.cloudflare.com/ips-v6) endpoints. If that refresh is
@@ -61,7 +61,7 @@ when the complete configuration is invalid.
 
 The repository includes a complete two-service example at
 [`examples/exocortex.conf`](examples/exocortex.conf). The Debian package
-installs it at `/usr/share/doc/sindri/examples/exocortex.conf`. Treat it as a
+installs it at `/usr/share/doc/pizduk/examples/exocortex.conf`. Treat it as a
 template: replace both example domains, then copy the desired contents into
 `/etc/nginx/sites-available/default`. The example filename is not a
 configuration path used by Pizduk.

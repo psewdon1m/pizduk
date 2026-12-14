@@ -21,12 +21,8 @@ import (
 
 const (
 	maxDownloadBytes   = 4 << 20
-	defaultManifestURL = "https://github.com/psewdon1m/sindri/releases/download/pizduk-current/pizduk-release-manifest.json"
-	renamedManifestURL = "https://github.com/psewdon1m/pizduk/releases/download/pizduk-current/pizduk-release-manifest.json"
-	legacyManifestURL  = "https://github.com/psewdon1m/sindri/releases/download/sindri-current/sindri-release-manifest.json"
+	defaultManifestURL = "https://github.com/psewdon1m/pizduk/releases/download/pizduk-current/pizduk-release-manifest.json"
 )
-
-var errDownloadNotFound = errors.New("release download not found")
 
 type Installer struct {
 	URL    string `json:"url"`
@@ -64,7 +60,7 @@ func NewManager() Manager {
 }
 
 func ManifestURL(product string) string {
-	if !isOwnProduct(product) {
+	if product != core.ProductName {
 		return ""
 	}
 	if override := strings.TrimSpace(core.ProductEnv("MANIFEST_URL")); override != "" {
@@ -73,32 +69,16 @@ func ManifestURL(product string) string {
 	return defaultManifestURL
 }
 
-func isOwnProduct(product string) bool {
-	return product == core.ProductName || product == core.LegacyProductName
-}
-
 func (m Manager) Execute(ctx context.Context, product, action string) (Manifest, string, error) {
-	if !isOwnProduct(product) {
+	if product != core.ProductName {
 		return Manifest{}, "", errors.New("Pizduk only manages its own release lifecycle")
 	}
 	manifestURL := ManifestURL(product)
-	manifestURLs := []string{manifestURL}
-	if strings.TrimSpace(core.ProductEnv("MANIFEST_URL")) == "" {
-		manifestURLs = append(manifestURLs, renamedManifestURL, legacyManifestURL)
-	}
-	var manifest Manifest
-	var err error
-	for _, candidate := range manifestURLs {
-		manifestURL = candidate
-		manifest, err = m.loadManifest(ctx, candidate)
-		if !errors.Is(err, errDownloadNotFound) {
-			break
-		}
-	}
+	manifest, err := m.loadManifest(ctx, manifestURL)
 	if err != nil {
 		return Manifest{}, "", err
 	}
-	if !isOwnProduct(manifest.Product) {
+	if manifest.Product != core.ProductName {
 		return Manifest{}, "", fmt.Errorf("unsupported manifest product %q", manifest.Product)
 	}
 	installerPath, cleanup, err := m.downloadVerified(ctx, manifestURL, manifest.Installer)
@@ -178,9 +158,6 @@ func (m Manager) download(ctx context.Context, rawURL string) ([]byte, error) {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("%w: %s (HTTP 404)", errDownloadNotFound, rawURL)
-	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("download %s returned HTTP %d", rawURL, resp.StatusCode)
 	}
@@ -189,7 +166,7 @@ func (m Manager) download(ctx context.Context, rawURL string) ([]byte, error) {
 
 func runInstaller(ctx context.Context, path, action string) (string, error) {
 	cmd := exec.CommandContext(ctx, "bash", path, action)
-	cmd.Env = append(os.Environ(), "PIZDUK_MANAGED_INSTALL=1", "SINDRI_MANAGED_INSTALL=1")
+	cmd.Env = append(os.Environ(), "PIZDUK_MANAGED_INSTALL=1")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return strings.TrimSpace(string(output)), fmt.Errorf("installer failed: %w", err)

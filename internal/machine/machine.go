@@ -9,7 +9,7 @@ import (
 	"pizduk/internal/core"
 )
 
-func Handle(ctx context.Context, in io.Reader, out io.Writer, registry *core.Registry, env core.Environment) int {
+func Handle(ctx context.Context, in io.Reader, out io.Writer, registry *core.Registry, env core.Environment, prepare func(context.Context) error) int {
 	dec := json.NewDecoder(in)
 	dec.DisallowUnknownFields()
 	dec.UseNumber()
@@ -62,6 +62,14 @@ func Handle(ctx context.Context, in io.Reader, out io.Writer, registry *core.Reg
 		}
 		write(out, res)
 		return res.ExitCode
+	}
+	if prepare != nil {
+		if err := prepare(ctx); err != nil {
+			res := core.Result{ProtocolVersion: env.ProtocolVersion, RequestID: req.RequestID, Action: req.Action,
+				Status: core.StatusFailed, Error: &core.ErrorInfo{Code: "MIGRATION_FAILED", Message: err.Error()}, ExitCode: core.ExitPrecheckFailed}
+			write(out, res)
+			return res.ExitCode
+		}
 	}
 	req.Source = "machine"
 	res := core.Execute(ctx, registry, env, req)

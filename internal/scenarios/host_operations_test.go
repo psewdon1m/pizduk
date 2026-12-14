@@ -41,7 +41,7 @@ func TestSSHPortsUsesDefaultOnlyWithoutExplicitConfiguration(t *testing.T) {
 
 func TestProductionScenariosExposeValidatedTestPlans(t *testing.T) {
 	env := testEnvironment(t)
-	registry := NewRegistry("test", "1", "test", core.ProductName)
+	registry := NewRegistry("test", "1", "test")
 	cases := []struct {
 		action string
 		inputs map[string]interface{}
@@ -653,7 +653,7 @@ case "$name" in
     case "$1" in
       -v) printf 'nginx version: nginx/test\n' >&2 ;;
       -t) printf 'nginx configuration test is successful\n' >&2 ;;
-	  -T) printf '# configuration file /etc/nginx/conf.d/sindri-cloudflare-real-ip.conf:\nreal_ip_header CF-Connecting-IP;\n' ;;
+	  -T) printf '# configuration file /etc/nginx/conf.d/pizduk-cloudflare-real-ip.conf:\nreal_ip_header CF-Connecting-IP;\n' ;;
     esac
     ;;
 esac

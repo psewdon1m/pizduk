@@ -1,27 +1,23 @@
-# Pizduk transition releases
+# Pizduk releases
 
-The versioned release tag is `pizduk-vMAJOR.MINOR.PATCH`. Its artifacts include
-the `sindri_<version>_amd64.deb` transition package, its checksum, a sealed
-`install.sh` and two release manifests. Existing `sindri-v*` tags remain in the
-release history with their original artifacts.
+The repository is `psewdon1m/pizduk`. Versioned release tags use
+`pizduk-vMAJOR.MINOR.PATCH`. CI publishes a `pizduk_<version>_amd64.deb`,
+its checksum, a sealed `install.sh` and `pizduk-release-manifest.json`.
 
 1. Update the version in the Go entry point, bootstrap launcher, Makefile,
    Debian metadata, manifest template and [changelog](CHANGELOG.md).
-2. Run `go test ./...` and
-   `GITHUB_REPOSITORY=psewdon1m/sindri bash scripts/build-release.sh VERSION`.
-3. Qualify the built artifact with `tests/transition-smoke.sh` in a disposable
-   Ubuntu container. The GitHub workflow runs this check on Ubuntu 22.04, 24.04
-   and 26.04.
-4. Push the versioned tag. CI publishes the attested artifacts and verifies
-   that the release downloads match the files it built.
-5. CI publishes the `pizduk-current/pizduk-release-manifest.json` discovery
-   asset first, then refreshes the `sindri-current/sindri-release-manifest.json`
-   bridge. The discovery manifests carry different product identifiers and
-   the same package and installer URLs and digests.
-6. Verify both public manifests and the legacy updater path with
-   `sudo sindri update` from Sindri 1.3.3.
+2. Run `go test ./...`, `go vet ./...` and
+   `GITHUB_REPOSITORY=psewdon1m/pizduk bash scripts/build-release.sh VERSION`.
+3. Qualify the built package with `tests/final-migration-smoke.sh`. The
+   release workflow runs it on Ubuntu 22.04, 24.04 and 26.04.
+4. Push the versioned tag. CI attests the artifacts and verifies that the
+   public versioned assets match its build.
+5. CI updates `pizduk-current/pizduk-release-manifest.json` after validating
+   the versioned assets.
+6. Verify a clean install and a public update from 1.4.0. Check the
+   installed package name, version and preserved state.
 
-Use the versioned tag when fetching a specific artifact. The installer published
-there embeds the package URL, version and digest before its own SHA-256 is
-calculated. A previous Sindri updater therefore installs the transition package
-it was offered even if a discovery manifest changes while the update is running.
+The historical tags and versioned assets retain their original names. The
+legacy discovery endpoint is frozen on 1.4.0 to preserve the upgrade path
+from 1.3.3. The installer attached to each version pins the package URL,
+version and digest before the installer digest is calculated.

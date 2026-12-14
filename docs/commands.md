@@ -6,9 +6,6 @@
 pizduk update
 ```
 
-An existing Sindri 1.3.3 installation can reach this release with `sudo sindri update`.
-After that update, `pizduk` and `sindri` accept the same commands.
-
 Pizduk manages only its own release lifecycle. Agent Node installation,
 updates, repair and removal are handled by Agent Node's installer.
 
@@ -49,7 +46,7 @@ APT commands run by this full-system preparation workflow have a two-hour
 per-command limit so large distribution upgrades are not interrupted by the
 short timeout used for ordinary package operations.
 Pizduk writes its override to
-`/etc/fail2ban/jail.d/90-sindri-sshd.local` with the `systemd` backend, a
+`/etc/fail2ban/jail.d/90-pizduk-sshd.local` with the `systemd` backend, a
 10-minute observation window, five retries, and a one-hour ban.
 
 ## Firewall
@@ -92,13 +89,13 @@ require `curl` or `jq`.
 - `pizduk xray uninstall [--test]`
 
 `xray install` downloads the current official Linux amd64 Xray archive and its
-published digest, verifies SHA-256, and installs a dedicated `sindri-xray`
+published digest, verifies SHA-256, and installs a dedicated `pizduk-xray`
 system user, hardened systemd service, geodata and Pizduk-scoped routing
 service. It also installs `nftables`, `iproute2` and `nano`. Installation leaves
 the services disabled; `xray on` enables routing before starting and checking
 Xray so a failed start or health check remains fail-closed.
 
-`xray config` opens `/etc/sindri/xray/profiles.vless` in Nano. Store one VLESS
+`xray config` opens `/etc/pizduk/xray/profiles.vless` in Nano. Store one VLESS
 URL per line; blank lines and lines beginning with `#` are ignored. Profile
 names are decoded from each URL fragment, for example
 `🇳🇱 - Netherlands - Smart`. Profile names must be unique. The file is root-only
@@ -110,7 +107,7 @@ TCP with REALITY and XTLS Vision, matching URLs with `security=reality`,
 `xray on` automatically chooses the only profile or displays a numbered list
 when several profiles exist. A name or list number can also be supplied as the
 argument. Pizduk validates the generated config with Xray, installs its own
-`inet sindri_xray` nftables table and policy routes, starts Xray, and verifies
+`inet pizduk_xray` nftables table and policy routes, starts Xray, and verifies
 the egress through `ipinfo.io`. Host and Docker TCP/UDP traffic, including DNS,
 is transparently proxied for IPv4 and IPv6. Replies to inbound connections,
 loopback, link-local and private-network traffic are excluded so SSH and local
@@ -141,7 +138,7 @@ release branch. If both installed hashes already match, the command exits
 without restarting the container.
 
 When an update is required, Pizduk writes a timestamped backup under
-`/var/lib/sindri/backups/geodata`, stops the selected container, replaces and
+`/var/lib/pizduk/backups/geodata`, stops the selected container, replaces and
 verifies both files, then starts and checks it. A failed replacement or restart
 triggers an automatic rollback to the saved pair. Updating causes a brief
 container interruption. Pizduk retains the three newest managed backups so an
@@ -164,7 +161,7 @@ container recreation.
 `/etc/nginx/sites-available/default`, enables it through
 `/etc/nginx/sites-enabled/default`, installs bounded standalone-renewal hooks
 and configures trusted Cloudflare proxy ranges in
-`/etc/nginx/conf.d/sindri-cloudflare-real-ip.conf`. A fresh service is left
+`/etc/nginx/conf.d/pizduk-cloudflare-real-ip.conf`. A fresh service is left
 stopped and an already active Nginx is never interrupted. Package and service
 operations are non-interactive and bounded by timeouts.
 See [nginx.md](nginx.md) for the complete deployment procedure.

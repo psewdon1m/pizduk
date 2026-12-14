@@ -1,12 +1,22 @@
 #!/usr/bin/env sh
 set -eu
 
-mkdir -p /etc/sindri
-mkdir -p /var/lib/sindri/backups
-mkdir -p /var/lib/sindri/recovery
-mkdir -p /var/lib/sindri/approvals
-mkdir -p /var/log/sindri/runs
-chmod 0750 /etc/sindri /var/lib/sindri /var/lib/sindri/backups /var/lib/sindri/recovery /var/log/sindri /var/log/sindri/runs
-chmod 0700 /var/lib/sindri/approvals
+if [ "${1:-configure}" != configure ]; then
+  exit 0
+fi
+
+umask 027
+if /usr/bin/pizduk __migrate; then
+  mkdir -p -m 0750 /etc/pizduk /var/lib/pizduk /var/lib/pizduk/backups /var/lib/pizduk/recovery /var/log/pizduk /var/log/pizduk/runs
+  mkdir -p -m 0700 /var/lib/pizduk/approvals
+else
+  result=$?
+  [ "$result" -eq 75 ] || exit "$result"
+  # The 1.4 updater still holds its old lock and has to finish logging before
+  # the directory can be moved. The next CLI call also retries the migration.
+  umask 077
+  setsid /usr/bin/pizduk __migrate --wait </dev/null >>/var/log/pizduk-name-migration.log 2>&1 &
+  echo "State migration will finish after the previous Pizduk operation returns."
+fi
 
 exit 0

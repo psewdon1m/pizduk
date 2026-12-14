@@ -73,7 +73,7 @@ func TestBuildXrayConfigUsesCurrentRealityFieldsAndDualStackTProxy(t *testing.T)
 func TestXrayRoutingScriptIsScopedAndFailClosed(t *testing.T) {
 	script := xrayRoutingScript()
 	for _, expected := range []string{
-		"table inet sindri_xray", "chain prerouting", "chain output",
+		"table inet pizduk_xray", "chain prerouting", "chain output",
 		"ct direction reply return", "meta skuid $xray_uid return",
 		"tproxy ip to 127.0.0.1:12345", "tproxy ip6 to [::1]:12346",
 		"ip rule add priority 10030", "ip -6 rule add priority 10031",

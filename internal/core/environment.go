@@ -6,10 +6,7 @@ import (
 	"runtime"
 )
 
-const (
-	ProductName       = "pizduk"
-	LegacyProductName = "sindri"
-)
+const ProductName = "pizduk"
 
 type Environment struct {
 	Version         string
@@ -50,12 +47,8 @@ func NewEnvironment(version string, protocolVersion string, buildID string) Envi
 	}
 }
 
-// ProductEnv resolves a transition setting without changing legacy installations.
 func ProductEnv(name string) string {
-	if value := os.Getenv("PIZDUK_" + name); value != "" {
-		return value
-	}
-	return os.Getenv("SINDRI_" + name)
+	return os.Getenv("PIZDUK_" + name)
 }
 
 type defaultDirectorySet struct {
@@ -67,16 +60,16 @@ type defaultDirectorySet struct {
 func defaultDirs() defaultDirectorySet {
 	if runtime.GOOS == "linux" && os.Geteuid() == 0 {
 		return defaultDirectorySet{
-			DataDir:   string(filepath.Separator) + filepath.Join("var", "lib", "sindri"),
-			LogDir:    string(filepath.Separator) + filepath.Join("var", "log", "sindri"),
-			ConfigDir: string(filepath.Separator) + filepath.Join("etc", "sindri"),
+			DataDir:   "/var/lib/pizduk",
+			LogDir:    "/var/log/pizduk",
+			ConfigDir: "/etc/pizduk",
 		}
 	}
 	wd, err := os.Getwd()
 	if err != nil {
 		wd = "."
 	}
-	base := filepath.Join(wd, ".sindri")
+	base := filepath.Join(wd, ".pizduk")
 	return defaultDirectorySet{
 		DataDir:   filepath.Join(base, "lib"),
 		LogDir:    filepath.Join(base, "log"),

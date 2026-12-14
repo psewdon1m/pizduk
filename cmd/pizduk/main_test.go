@@ -243,7 +243,7 @@ func TestColoredResultHighlightsSemanticStatuses(t *testing.T) {
 	}
 
 	var output bytes.Buffer
-	printResultWithColor(&output, result, true, core.ProductName)
+	printResultWithColor(&output, result, true)
 	text := output.String()
 	for _, good := range []string{"Everything is ready", "true", "HEALTHY", "[completed] Configured"} {
 		if !strings.Contains(text, ansiGood+good+ansiNeutral) {

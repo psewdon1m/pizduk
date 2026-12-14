@@ -2,6 +2,7 @@ package core
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -12,6 +13,30 @@ import (
 	"sync"
 	"time"
 )
+
+var ErrMigrationBusy = errors.New("another Pizduk operation is still using the migration paths")
+
+// LockMigrationPath takes the same kernel lock as the updater without rewriting its record.
+func LockMigrationPath(path string) (func(), error) {
+	if info, err := os.Lstat(path); err == nil && !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("expected a regular lock file: %s", path)
+	} else if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, err
+	}
+	locked, err := tryAdvisoryLock(file)
+	if err != nil || !locked {
+		_ = file.Close()
+		if err == nil {
+			err = ErrMigrationBusy
+		}
+		return nil, err
+	}
+	return func() { _ = file.Close() }, nil
+}
 
 func AcquireLock(env Environment) (func(), error) {
 	if err := EnsureRuntimeDirs(env); err != nil {

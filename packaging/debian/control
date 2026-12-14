@@ -1,5 +1,8 @@
-Package: sindri
-Version: 1.4.0
+Package: pizduk
+Version: 1.5.0
+Conflicts: sindri (<< 1.5.0)
+Replaces: sindri (<< 1.5.0)
+Depends: util-linux
 Section: admin
 Priority: optional
 Architecture: amd64
@@ -7,4 +10,3 @@ Maintainer: Perimetr <admin@example.invalid>
 Description: Pizduk system CLI assistant for Ubuntu Server
  Pizduk automates common Ubuntu Server administration workflows through
  one scenario registry shared by CLI and machine JSON interfaces.
- This transition package also provides the sindri command.

@@ -12,7 +12,7 @@ repository="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
 mkdir -p "$output"
 
 make -C "$root" deb VERSION="$version" BUILD_ID="${GITHUB_SHA:-local}"
-package="sindri_${version}_amd64.deb"
+package="pizduk_${version}_amd64.deb"
 cp "$root/dist/$package" "$output/"
 (
   cd "$output"
@@ -54,9 +54,7 @@ manifest.update(
     installer={"url": f"{assets}/install.sh", "sha256": hashlib.sha256(installer_bytes).hexdigest()},
     package={"url": package_url, "sha256": package_sha},
 )
-for product in ("pizduk", "sindri"):
-    manifest["product"] = product
-    (output / f"{product}-release-manifest.json").write_text(
-        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
-    )
+(output / "pizduk-release-manifest.json").write_text(
+    json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+)
 PY

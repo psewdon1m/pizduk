@@ -109,7 +109,7 @@ func RunWithInputTimeout(ctx context.Context, input string, timeout time.Duratio
 	return run(ctx, input, nil, timeout, name, args...)
 }
 
-// RunInteractive attaches a command directly to Sindri's terminal. It is
+// RunInteractive attaches a command directly to Pizduk's terminal. It is
 // intended for full-screen tools such as editors, where captured output and a
 // progress renderer would corrupt the terminal session.
 func RunInteractive(ctx context.Context, name string, args ...string) CommandResult {

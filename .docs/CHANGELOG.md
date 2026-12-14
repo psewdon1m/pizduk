@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 1.5.0 - 2026-12-14
+
+- Complete the repository, executable, Debian package, runtime directory and
+  release-channel transition to Pizduk.
+- Move existing configuration, history, logs, backups and recovery state after
+  the previous updater releases its operation lock.
+- Migrate the managed host files and Xray account, routing table and systemd
+  unit with their existing state. Keep legacy recovery archives readable.
+
 ## 1.4.0 - 2026-12-14
 
 - Introduce Pizduk as the primary command and retain the Sindri CLI and

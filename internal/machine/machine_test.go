@@ -28,7 +28,7 @@ func TestHandleRejectsTrailingJSON(t *testing.T) {
 	}
 	input := strings.NewReader(`{"protocol_version":"1","action":"meta.version"}{"action":"meta.version"}`)
 	var output bytes.Buffer
-	if code := Handle(context.Background(), input, &output, registry, env); code != core.ExitInvalidCommand {
+	if code := Handle(context.Background(), input, &output, registry, env, nil); code != core.ExitInvalidCommand {
 		t.Fatalf("expected invalid command exit, got %d: %s", code, output.String())
 	}
 	if !strings.Contains(output.String(), "Only one JSON request is allowed") {
