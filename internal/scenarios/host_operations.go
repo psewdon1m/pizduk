@@ -112,13 +112,14 @@ func makeReady(ctx core.Context, _ core.Request, _ map[string]interface{}) core.
 	if free, err := diskFreeBytes(hostPath(ctx.Env, "/var")); err != nil || free < 512*1024*1024 {
 		return failed("MAKE_READY_PRECHECK_FAILED", "At least 512 MB must be free under /var", core.ExitPrecheckFailed)
 	}
+	editorPackage := terminalEditorPackage(ctx)
 	commands := []struct {
 		step string
 		args []string
 	}{
 		{"apt_update", []string{"update"}},
 		{"apt_upgrade", []string{"-y", "upgrade"}},
-		{"install_tools", []string{"install", "-y", "git", "curl", "gnupg", "nano"}},
+		{"install_tools", []string{"install", "-y", "git", "curl", "gnupg", editorPackage}},
 		{"install_fail2ban", []string{"install", "-y", "fail2ban"}},
 		{"autoremove", []string{"autoremove", "-y"}},
 		{"autoclean", []string{"autoclean"}},
@@ -158,7 +159,7 @@ func makeReady(ctx core.Context, _ core.Request, _ map[string]interface{}) core.
 		return commandFailed("FAIL2BAN_VERIFICATION_FAILED", "verify_sshd_jail", fail2banStatus)
 	}
 	tools := map[string]string{}
-	for label, command := range map[string]string{"git": "git", "curl": "curl", "gpg": "gpg", "nano": "nano"} {
+	for label, command := range map[string]string{"git": "git", "curl": "curl", "gpg": "gpg", editorPackage: editorPackage} {
 		run := adapters.Run(ctx, command, "--version")
 		if run.ExitCode != 0 {
 			return commandFailed("TOOL_VERIFICATION_FAILED", label, run)
@@ -171,7 +172,7 @@ func makeReady(ctx core.Context, _ core.Request, _ map[string]interface{}) core.
 		tools["fail2ban"] = firstLine(run.Stdout)
 	}
 	resources := loadManaged(ctx.Env)
-	resources.Packages = mergeUnique(resources.Packages, "git", "curl", "gnupg", "nano", "fail2ban")
+	resources.Packages = mergeUnique(resources.Packages, "git", "curl", "gnupg", editorPackage, "fail2ban")
 	resources.Services = mergeUnique(resources.Services, "fail2ban.service")
 	resources.Files = mergeUnique(resources.Files, journalPath, fail2banPath)
 	if err := saveManaged(ctx.Env, resources); err != nil {

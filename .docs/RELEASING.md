@@ -8,13 +8,14 @@ its checksum, a sealed `install.sh` and `pizduk-release-manifest.json`.
    Debian metadata, manifest template and [changelog](CHANGELOG.md).
 2. Run `go test ./...`, `go vet ./...` and
    `GITHUB_REPOSITORY=psewdon1m/pizduk bash scripts/build-release.sh VERSION`.
-3. Qualify the built package with `tests/final-migration-smoke.sh`. The
-   release workflow runs it on Ubuntu 22.04, 24.04 and 26.04.
+3. Qualify the built package with `tests/final-migration-smoke.sh` and
+   `tests/terminal-workspace-smoke.sh`. The release workflow runs both on
+   Ubuntu 22.04, 24.04 and 26.04.
 4. Push the versioned tag. CI attests the artifacts and verifies that the
    public versioned assets match its build.
 5. CI updates `pizduk-current/pizduk-release-manifest.json` after validating
    the versioned assets.
-6. Verify a clean install and a public update from 1.4.0. Check the
+6. Verify a clean install and a public update from the previous release. Check the
    installed package name, version and preserved state.
 
 The historical tags and versioned assets retain their original names. The

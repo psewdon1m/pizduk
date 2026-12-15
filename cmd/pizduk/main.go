@@ -20,10 +20,11 @@ import (
 	"pizduk/internal/core"
 	"pizduk/internal/machine"
 	"pizduk/internal/scenarios"
+	"pizduk/internal/terminalconfig"
 )
 
 var (
-	version         = "1.5.0"
+	version         = "1.6.0"
 	protocolVersion = "1"
 	buildID         = "source"
 )
@@ -45,6 +46,13 @@ const (
 )
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "__terminal-config" {
+		if err := terminalconfig.Serve(context.Background(), os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(core.ExitGeneralFailure)
+		}
+		return
+	}
 	registry := scenarios.NewRegistry(version, protocolVersion, buildID)
 	env := core.NewEnvironment(version, protocolVersion, buildID)
 	stdoutColor := terminalColorEnabled(os.Stdout)
@@ -96,8 +104,8 @@ func main() {
 		os.Exit(core.ExitPrecheckFailed)
 	}
 
-	inputs := core.PositionalInputs(match.Scenario, positional)
-	if err := core.ValidatePositionalCount(match.Scenario, positional); err != nil {
+	inputs, err := commandInputs(match.Scenario, positional)
+	if err != nil {
 		printFramed(os.Stderr, stderrColor, func(w io.Writer) {
 			fmt.Fprintln(w, colorize(stderrColor, toneBad, "Error: "+err.Error()))
 			fmt.Fprintf(w, "Usage: %s\n", match.Scenario.Usage)

@@ -50,6 +50,21 @@ jobs:
               --mount "type=bind,source=$PWD/tests/final-migration-smoke.sh,target=/smoke.sh,readonly" \
               "ubuntu:$ubuntu" sh /smoke.sh /candidate "$RELEASE_VERSION" /bootstrap.sh "$GITHUB_REPOSITORY"
           done
+      - name: Verify terminal workspace on Ubuntu
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        shell: bash
+        run: |
+          for ubuntu in 22.04 24.04 26.04; do
+            docker run --rm \
+              --mount "type=bind,source=$PWD/release-artifacts/pizduk_${RELEASE_VERSION}_amd64.deb,target=/candidate.deb,readonly" \
+              --mount "type=bind,source=$PWD/tests/terminal-workspace-smoke.sh,target=/smoke.sh,readonly" \
+              "ubuntu:$ubuntu" sh /smoke.sh /candidate.deb
+          done
+          docker run --rm \
+            --mount "type=bind,source=$PWD/release-artifacts/pizduk_${RELEASE_VERSION}_amd64.deb,target=/candidate.deb,readonly" \
+            --mount "type=bind,source=$PWD/tests/terminal-workspace-smoke.sh,target=/smoke.sh,readonly" \
+            ubuntu:24.04 sh /smoke.sh /candidate.deb --without-universe
       - uses: actions/attest-build-provenance@v3
         with:
           subject-path: "release-artifacts/*"
@@ -98,3 +113,15 @@ jobs:
           }
 
           publish_channel pizduk-current release-artifacts/pizduk-release-manifest.json "Pizduk current ($RELEASE_VERSION)"
+      - name: Verify public installation and update
+        if: github.repository == 'psewdon1m/pizduk'
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        shell: bash
+        run: |
+          docker run --rm \
+            --mount "type=bind,source=$PWD/tests/public-release-smoke.sh,target=/smoke.sh,readonly" \
+            ubuntu:24.04 sh /smoke.sh "$RELEASE_VERSION" update
+          docker run --rm \
+            --mount "type=bind,source=$PWD/tests/public-release-smoke.sh,target=/smoke.sh,readonly" \
+            ubuntu:22.04 sh /smoke.sh "$RELEASE_VERSION" install

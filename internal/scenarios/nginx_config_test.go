@@ -57,7 +57,8 @@ func TestNginxConfigEditImmediatelyOpensTheOnlyFile(t *testing.T) {
 	configPath := hostPath(env, nginxSitesAvailableDirectory+"/default")
 	writeFile(t, configPath, "server {}\n")
 	fakeBin := t.TempDir()
-	writeExecutable(t, filepath.Join(fakeBin, "nano"), "#!/bin/sh\nprintf '\\n# edited by test\\n' >>\"$1\"\n")
+	writeExecutable(t, filepath.Join(fakeBin, "nano"), "#!/bin/sh\nexit 1\n")
+	writeExecutable(t, filepath.Join(fakeBin, "editor"), "#!/bin/sh\nprintf '\\n# edited by test\\n' >>\"$1\"\n")
 	t.Setenv("PATH", fakeBin)
 
 	result := nginxConfigEdit(core.Context{Context: context.Background(), Env: env}, core.Request{Source: "cli"}, nil)

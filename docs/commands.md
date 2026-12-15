@@ -28,6 +28,40 @@ present. Machine-mode JSON never contains terminal formatting.
 - `pizduk version`
 - `pizduk history`
 
+## Terminal workspace
+
+```bash
+sudo pizduk editor micro
+sudo pizduk editor reset
+sudo pizduk prompt kali
+sudo pizduk prompt reset
+```
+
+The editor commands install Micro as needed, configure `EDITOR` and `VISUAL`
+for the selected account, and set the system `editor` alternative. Pizduk uses
+that alternative for interactive Nginx and Xray edits. Reset restores the
+previous alternative mode and selection, along with the previous Micro
+clipboard setting. Micro and its clipboard utilities remain installed.
+When an Ubuntu package is unavailable from the configured APT sources, Pizduk
+can use the signed Ubuntu Universe archive for the installation transaction.
+
+The prompt commands add or remove a managed Bash block for the invoking
+account and root when run through `sudo`. A regular user can set their own
+prompt without `sudo`. For each command, `--user <name>` selects one account
+and `--root` selects root. When logged in directly as root, the default
+target is root. Open a new interactive Bash session to see the prompt and
+editor environment changes.
+
+Micro uses `xclip` for X11 and `wl-clipboard` for Wayland. When a terminal is
+recognized as supporting OSC 52, Micro uses terminal mode. Other SSH and TTY
+sessions use the internal clipboard. Read and write permissions for OSC 52
+are controlled by the local terminal.
+
+Both features support `--test`. The JSON action IDs are `editor.micro`,
+`editor.reset`, `prompt.kali`, and `prompt.reset`. Their optional account
+inputs are `user` and `root_only`. Configuration backups are stored in
+`~/.local/state/pizduk/terminal-backups` for each affected account.
+
 ## System
 
 - `pizduk doctor`
@@ -41,7 +75,8 @@ present. Machine-mode JSON never contains terminal formatting.
 
 `make_it_ready` and `mir` also install Fail2ban, configure an SSH jail for the
 ports declared by OpenSSH, validate the configuration, and enable the service.
-They install `nano` for the interactive `pizduk nginx conf` editor as well.
+They also install the editor package for interactive configuration. After
+`pizduk editor micro`, system preparation uses Micro.
 APT commands run by this full-system preparation workflow have a two-hour
 per-command limit so large distribution upgrades are not interrupted by the
 short timeout used for ordinary package operations.
@@ -91,11 +126,11 @@ require `curl` or `jq`.
 `xray install` downloads the current official Linux amd64 Xray archive and its
 published digest, verifies SHA-256, and installs a dedicated `pizduk-xray`
 system user, hardened systemd service, geodata and Pizduk-scoped routing
-service. It also installs `nftables`, `iproute2` and `nano`. Installation leaves
+service. It also installs `nftables`, `iproute2` and the configured editor package. Installation leaves
 the services disabled; `xray on` enables routing before starting and checking
 Xray so a failed start or health check remains fail-closed.
 
-`xray config` opens `/etc/pizduk/xray/profiles.vless` in Nano. Store one VLESS
+`xray config` opens `/etc/pizduk/xray/profiles.vless` in the system editor. Store one VLESS
 URL per line; blank lines and lines beginning with `#` are ignored. Profile
 names are decoded from each URL fragment, for example
 `🇳🇱 - Netherlands - Smart`. Profile names must be unique. The file is root-only
@@ -168,7 +203,7 @@ See [nginx.md](nginx.md) for the complete deployment procedure.
 
 `nginx conf` lists regular configuration files from
 `/etc/nginx/sites-available`. If exactly one file exists, Pizduk opens it in
-`nano` immediately. If several files exist, it displays a numbered list and
+the system editor immediately. If several files exist, it displays a numbered list and
 accepts either the number or exact filename. A filename can also be supplied
 directly, for example `pizduk nginx conf default`. Temporary files, hidden
 files, directories and symbolic links are not offered. The command only edits

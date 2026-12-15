@@ -34,6 +34,7 @@ Implemented in this repository:
 - DNS and Let's Encrypt connectivity preflight with resolver retries before
   certificate issuance.
 - Self-update from a checksummed HTTPS release manifest.
+- One-command setup and rollback for the Micro editor and a two-line Bash prompt.
 - Validation, dry-run plans, operation locks, approval gates, recovery bundles
   and isolated adapter tests for destructive scenarios.
 - Versioned `.deb` packaging and installer/update workflow.
@@ -48,9 +49,9 @@ host Xray commands manage only Pizduk's transparent outbound proxy.
 
 ## Production installation
 
-To upgrade a server running the 1.4.0 transition release, run
-`sudo pizduk update` and then `sudo pizduk version`. The second command waits
-for any remaining state migration.
+To upgrade an existing installation, run `sudo pizduk update` and then
+`sudo pizduk version`. For servers upgrading from the 1.4.0 transition
+release, the version check also waits for any remaining state migration.
 
 For a fresh installation, download the prebuilt package with the installer.
 
@@ -69,7 +70,7 @@ The Debian package and executable are named `pizduk`. See the
 ```bash
 make test
 make build
-make deb VERSION=1.5.0
+make deb VERSION=1.6.0
 ```
 
 The local development machine must have Go installed. The target runtime does not need Go when installed from the built package.
@@ -96,6 +97,9 @@ pizduk nginx conf
 pizduk nginx status
 pizduk cert new example.com
 ```
+
+See the [terminal workspace commands](docs/commands.md#terminal-workspace) to
+set up or restore Micro and the Kali-style Bash prompt.
 
 When a required CLI argument is omitted, Pizduk asks for it in the terminal.
 Mutating commands stream their command output above one fixed bottom progress

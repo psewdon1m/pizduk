@@ -80,7 +80,7 @@ type xrayRuntimeState struct {
 
 func xrayConfigEdit(ctx core.Context, req core.Request, _ map[string]interface{}) core.Result {
 	if req.Source == "machine" {
-		return xrayConfigFailure("XRAY_CONFIG_EDITOR_CLI_ONLY", "the nano editor is available only through the interactive CLI", "precheck", core.ExitPrecheckFailed)
+		return xrayConfigFailure("XRAY_CONFIG_EDITOR_CLI_ONLY", "the editor is available only through the interactive CLI", "precheck", core.ExitPrecheckFailed)
 	}
 	if failure := requireLinuxRoot("XRAY_CONFIG_PRECHECK_FAILED"); failure != nil {
 		return *failure
@@ -92,8 +92,9 @@ func xrayConfigEdit(ctx core.Context, req core.Request, _ map[string]interface{}
 	if info, err := os.Stat(binary); err != nil || !info.Mode().IsRegular() {
 		return xrayConfigFailure("XRAY_NOT_INSTALLED", "run pizduk xray install first", "precheck", core.ExitPrecheckFailed)
 	}
-	if !adapters.CommandExists("nano") {
-		return xrayConfigFailure("NANO_NOT_FOUND", "nano is not installed; run pizduk mir or install nano", "edit", core.ExitPrecheckFailed)
+	editor := terminalEditor()
+	if editor == "" {
+		return xrayConfigFailure("EDITOR_NOT_FOUND", "No terminal editor is available. Run sudo pizduk editor micro.", "edit", core.ExitPrecheckFailed)
 	}
 
 	profilesPath := hostPath(ctx.Env, xrayProfilesPath)
@@ -111,9 +112,9 @@ func xrayConfigEdit(ctx core.Context, req core.Request, _ map[string]interface{}
 	}
 	beforeHash := sha256.Sum256(before)
 
-	run := xrayConfigEditor(ctx, "nano", profilesPath)
+	run := xrayConfigEditor(ctx, editor, profilesPath)
 	if run.ExitCode != 0 {
-		failure := commandFailed("XRAY_CONFIG_EDITOR_FAILED", "nano", run)
+		failure := commandFailed("XRAY_CONFIG_EDITOR_FAILED", editor, run)
 		failure.Message = "Xray profile editor failed"
 		failure.Steps = failedSteps(xrayConfigEditSteps, "edit")
 		return failure

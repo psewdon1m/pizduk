@@ -22,14 +22,14 @@ var (
 	nginxConfigEditSteps = []core.StepSpec{
 		{ID: "discover", Name: "Discover available Nginx site configurations"},
 		{ID: "select", Name: "Select a configuration"},
-		{ID: "edit", Name: "Open the configuration in nano"},
+		{ID: "edit", Name: "Open the configuration in the system editor"},
 		{ID: "verify", Name: "Verify the edited file"},
 	}
 )
 
 func nginxConfigEdit(ctx core.Context, req core.Request, inputs map[string]interface{}) core.Result {
 	if req.Source == "machine" {
-		return nginxConfigEditFailure("NGINX_CONFIG_EDITOR_CLI_ONLY", "the nano editor is available only through the interactive CLI", "discover", core.ExitPrecheckFailed)
+		return nginxConfigEditFailure("NGINX_CONFIG_EDITOR_CLI_ONLY", "the editor is available only through the interactive CLI", "discover", core.ExitPrecheckFailed)
 	}
 	if failure := requireLinuxRoot("NGINX_CONFIG_EDITOR_PRECHECK_FAILED"); failure != nil {
 		return *failure
@@ -64,8 +64,9 @@ func nginxConfigEdit(ctx core.Context, req core.Request, inputs map[string]inter
 	if !containsString(configs, selected) {
 		return nginxConfigEditFailure("NGINX_CONFIG_NOT_FOUND", fmt.Sprintf("%q is not a regular file in %s", selected, nginxSitesAvailableDirectory), "select", core.ExitInvalidCommand)
 	}
-	if !adapters.CommandExists("nano") {
-		return nginxConfigEditFailure("NANO_NOT_FOUND", "nano is not installed; run pizduk mir or install nano", "edit", core.ExitPrecheckFailed)
+	editor := terminalEditor()
+	if editor == "" {
+		return nginxConfigEditFailure("EDITOR_NOT_FOUND", "No terminal editor is available. Run sudo pizduk editor micro.", "edit", core.ExitPrecheckFailed)
 	}
 
 	path := filepath.Join(directory, selected)
@@ -73,9 +74,9 @@ func nginxConfigEdit(ctx core.Context, req core.Request, inputs map[string]inter
 	if err != nil {
 		return nginxConfigEditFailure("NGINX_CONFIG_READ_FAILED", err.Error(), "edit", core.ExitPrecheckFailed)
 	}
-	run := nginxConfigEditor(ctx, "nano", path)
+	run := nginxConfigEditor(ctx, editor, path)
 	if run.ExitCode != 0 {
-		failure := commandFailed("NGINX_CONFIG_EDITOR_FAILED", "nano", run)
+		failure := commandFailed("NGINX_CONFIG_EDITOR_FAILED", editor, run)
 		failure.Message = "Nginx configuration editor failed"
 		failure.Steps = failedSteps(nginxConfigEditSteps, "edit")
 		return failure

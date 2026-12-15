@@ -12,7 +12,7 @@ case "${1:-help}" in
     exec sh "$ROOT_DIR/install.sh" install
     ;;
   version)
-    echo "Pizduk 1.5.0"
+    echo "Pizduk 1.6.0"
     echo "Protocol version: 1"
     echo "Platform: bootstrap"
     echo "Build: source"

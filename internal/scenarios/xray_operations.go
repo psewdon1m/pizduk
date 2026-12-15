@@ -72,12 +72,13 @@ func xrayInstall(ctx core.Context, _ core.Request, _ map[string]interface{}) cor
 	if !managedInstallation && (userLookup.ExitCode == 0 || groupLookup.ExitCode == 0) {
 		return failed("XRAY_UNMANAGED_INSTALLATION", "the "+xrayServiceUser+" user or group already exists and is not managed by Pizduk", core.ExitManagedScopeViolation)
 	}
+	editorPackage := terminalEditorPackage(ctx)
 	for _, command := range []struct {
 		step string
 		args []string
 	}{
 		{"apt_update", []string{"update"}},
-		{"dependencies", []string{"install", "-y", "ca-certificates", "nftables", "iproute2", "nano"}},
+		{"dependencies", []string{"install", "-y", "ca-certificates", "nftables", "iproute2", editorPackage}},
 	} {
 		if run := runApt(ctx, command.args...); run.ExitCode != 0 {
 			return commandFailed("XRAY_INSTALL_FAILED", command.step, run)
@@ -168,7 +169,7 @@ func xrayInstall(ctx core.Context, _ core.Request, _ map[string]interface{}) cor
 	}
 
 	resources.Users = mergeUnique(resources.Users, xrayServiceUser)
-	resources.Packages = mergeUnique(resources.Packages, "ca-certificates", "nftables", "iproute2", "nano")
+	resources.Packages = mergeUnique(resources.Packages, "ca-certificates", "nftables", "iproute2", editorPackage)
 	resources.Services = mergeUnique(resources.Services, xrayServiceName, xrayRoutingServiceName)
 	resources.Files = mergeUnique(resources.Files,
 		binary,

@@ -174,4 +174,18 @@ grep -F 'marker=/run/pizduk-nginx-certbot-was-running' /etc/letsencrypt/renewal-
 pizduk update
 sh "$bootstrap" repair
 assert_cli
+if dpkg --compare-versions "$version" gt 1.5.0; then
+  echo 'Testing an update from the published Pizduk package 1.5.0.'
+  baseline_url="https://github.com/$old_repo/releases/download/pizduk-v1.5.0/pizduk_1.5.0_amd64.deb"
+  baseline_sha="79a10c6d474f1a61adedefa6957e27ea0f78d3a6b2c4190a5c89b43eee1e4074"
+  "$real_curl" -fsSL --retry 3 --connect-timeout 10 "$baseline_url" -o "$work/baseline.deb"
+  printf '%s  %s\n' "$baseline_sha" "$work/baseline.deb" | sha256sum -c -
+  apt-get -qq remove -y pizduk
+  dpkg -i "$work/baseline.deb"
+  pizduk version | grep -Fx 'Pizduk 1.5.0'
+  printf '%s\n' '{"request_id":"previous-pizduk-version","action":"meta.version","status":"success"}' >> /var/lib/pizduk/history.jsonl
+  pizduk update
+  assert_cli
+  grep -F '"request_id":"previous-pizduk-version"' /var/lib/pizduk/history.jsonl
+fi
 echo "Final Pizduk migration qualified on $(. /etc/os-release; printf '%s' "$PRETTY_NAME")."

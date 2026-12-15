@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.6.0 - 2026-12-15
+
+- Add CLI and JSON actions to configure and restore the Micro editor and the
+  two-line Kali-style Bash prompt for Ubuntu accounts.
+- Use the system editor for interactive Nginx and Xray configuration.
+
 ## 1.5.0 - 2026-12-14
 
 - Complete the repository, executable, Debian package, runtime directory and

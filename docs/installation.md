@@ -3,14 +3,20 @@
 Pizduk runs locally and independently of Kernel and Agent Node. The prebuilt
 Debian package supports Ubuntu 22.04, 24.04 and 26.04 on amd64.
 
-## Update from 1.4.0
+## Update an existing installation
 
 ```bash
 sudo pizduk update
 sudo pizduk version
 ```
 
-The installer verifies the release and replaces the legacy Debian package
+The installer verifies the release and upgrades the installed package.
+The terminal workspace commands in 1.6.0 apply their settings when invoked.
+[Terminal workspace commands](commands.md#terminal-workspace)
+
+### Upgrading from the 1.4.0 bridge
+
+The installer replaces the legacy Debian package
 with `pizduk`. The migration waits for the 1.4.0 updater to commit its run
 history and release its operation lock. A normal Pizduk command waits for
 the migration to complete.

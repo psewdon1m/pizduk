@@ -54,7 +54,7 @@ Pizduk manages the standard Ubuntu site paths:
 Run `pizduk nginx conf` to select and edit a regular file from
 `sites-available`; when only one configuration exists it opens immediately.
 You can also use `pizduk nginx conf default` to select it directly. Pizduk
-opens the selected configuration in `nano` and reports whether the file was
+opens the selected configuration in the system editor and reports whether the file was
 changed. Then run `pizduk nginx reload`.
 `start` and `reload` execute `nginx -t` first and leave the service unchanged
 when the complete configuration is invalid.

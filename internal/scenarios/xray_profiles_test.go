@@ -99,7 +99,8 @@ func TestXrayConfigEditorAcceptsMultipleLinksAndRollsBackInvalidEdits(t *testing
 	writeExecutable(t, binary, "#!/bin/sh\nexit 0\n")
 	writeFile(t, hostPath(env, xrayManagedMarkerPath), "{}\n")
 	fakeBin := t.TempDir()
-	writeExecutable(t, filepath.Join(fakeBin, "nano"), "#!/bin/sh\nexit 0\n")
+	writeExecutable(t, filepath.Join(fakeBin, "nano"), "#!/bin/sh\nexit 1\n")
+	writeExecutable(t, filepath.Join(fakeBin, "editor"), "#!/bin/sh\nexit 0\n")
 	t.Setenv("PATH", fakeBin+string(os.PathListSeparator)+"/usr/bin:/bin")
 	validProfiles := testVLESSLink("Netherlands") + "\n" + testVLESSLink("Japan") + "\n"
 	originalEditor := xrayConfigEditor

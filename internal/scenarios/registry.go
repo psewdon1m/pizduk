@@ -20,6 +20,7 @@ func NewRegistry(version string, protocolVersion string, buildID string) *core.R
 	r := core.NewRegistry()
 	addMeta(r, version, protocolVersion, buildID)
 	addSystem(r)
+	addTerminalWorkspace(r)
 	addIP(r)
 	addFirewall(r)
 	addDocker(r)
@@ -63,7 +64,7 @@ func addNginx(r *core.Registry) {
 	})
 	configScenario := hostScenario("nginx.config_edit", []string{"nginx", "conf"}, "pizduk nginx conf [config]", "Edit an Nginx site configuration", core.RiskChange, nginxConfigEditSteps, nginxConfigEdit,
 		core.InputSpec{Name: "config", Position: 1, Type: core.InputString})
-	configScenario.Description = "Lists regular files in /etc/nginx/sites-available, lets the operator choose one when needed and opens it in nano."
+	configScenario.Description = "Lists regular files in /etc/nginx/sites-available, lets the operator choose one when needed and opens it in the system editor."
 	configScenario.Interactive = true
 	r.Add(configScenario)
 	r.Add(hostScenario("nginx.start", []string{"nginx", "start"}, "pizduk nginx start", "Validate and start the shared host Nginx", core.RiskChange, []core.StepSpec{
@@ -270,7 +271,7 @@ func addSystem(r *core.Registry) {
 		{ID: "check_os", Name: "Check supported Ubuntu release"},
 		{ID: "apt_update", Name: "Update package index"},
 		{ID: "apt_upgrade", Name: "Upgrade packages"},
-		{ID: "install_tools", Name: "Install git, curl, gnupg and nano"},
+		{ID: "install_tools", Name: "Install git, curl, gnupg and the editor"},
 		{ID: "install_fail2ban", Name: "Install Fail2ban"},
 		{ID: "journal_limits", Name: "Configure system journal limits"},
 		{ID: "configure_fail2ban", Name: "Configure the SSH jail"},
@@ -408,7 +409,7 @@ func addXray(r *core.Registry) {
 		Risk: core.RiskRead, ReadOnly: true, Handler: xrayStatus,
 	})
 	configScenario := hostScenario("xray.config", []string{"xray", "config"}, "pizduk xray config", "Edit and validate VLESS profiles", core.RiskChange, xrayConfigEditSteps, xrayConfigEdit)
-	configScenario.Description = "Opens /etc/pizduk/xray/profiles.vless in nano; enter one VLESS URL per line. Invalid edits are rolled back."
+	configScenario.Description = "Opens /etc/pizduk/xray/profiles.vless in the system editor. Enter one VLESS URL per line. Invalid edits are rolled back."
 	configScenario.Interactive = true
 	r.Add(configScenario)
 	r.Add(hostScenario("xray.on", []string{"xray", "on"}, "pizduk xray on [profile]", "Enable fail-closed transparent proxying for the host and Docker", core.RiskChange, []core.StepSpec{
