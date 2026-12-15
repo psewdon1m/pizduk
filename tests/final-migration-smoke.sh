@@ -91,6 +91,9 @@ export PIZDUK_MANIFEST_URL="$base/pizduk-release-manifest.json"
 
 assert_cli() {
   pizduk version | grep -Fx "Pizduk $version"
+  pk serv version | grep -Fx "Pizduk $version"
+  pk serv help xray ip status | grep -Fx 'Usage: pizduk xray ip status'
+  pk serv status | grep -F "Latest version: $version"
   test "$(dpkg-query -W -f='${Version}' pizduk)" = "$version"
   test "$(dpkg-query -W -f='${db:Status-Status}' sindri 2>/dev/null || true)" != installed
   test ! -e /usr/bin/sindri
@@ -171,21 +174,27 @@ test ! -e /etc/letsencrypt/renewal-hooks/pre/sindri-nginx
 test -x /etc/letsencrypt/renewal-hooks/pre/pizduk-nginx
 grep -F 'marker=/run/pizduk-nginx-certbot-was-running' /etc/letsencrypt/renewal-hooks/pre/pizduk-nginx
 
-pizduk update
+pk serv update
 sh "$bootstrap" repair
 assert_cli
-if dpkg --compare-versions "$version" gt 1.5.0; then
-  echo 'Testing an update from the published Pizduk package 1.5.0.'
-  baseline_url="https://github.com/$old_repo/releases/download/pizduk-v1.5.0/pizduk_1.5.0_amd64.deb"
-  baseline_sha="79a10c6d474f1a61adedefa6957e27ea0f78d3a6b2c4190a5c89b43eee1e4074"
+for baseline in \
+  '1.5.0:79a10c6d474f1a61adedefa6957e27ea0f78d3a6b2c4190a5c89b43eee1e4074' \
+  '1.6.0:79c778c8dc4ab7f2c2ff8ef045b152c0a115284ddb7f57aaf11dcb8ef506ff03'; do
+  baseline_version=${baseline%%:*}
+  baseline_sha=${baseline#*:}
+  if ! dpkg --compare-versions "$version" gt "$baseline_version"; then
+    continue
+  fi
+  echo "Testing an update from the published Pizduk package $baseline_version."
+  baseline_url="https://github.com/$old_repo/releases/download/pizduk-v$baseline_version/pizduk_${baseline_version}_amd64.deb"
   "$real_curl" -fsSL --retry 3 --connect-timeout 10 "$baseline_url" -o "$work/baseline.deb"
   printf '%s  %s\n' "$baseline_sha" "$work/baseline.deb" | sha256sum -c -
   apt-get -qq remove -y pizduk
   dpkg -i "$work/baseline.deb"
-  pizduk version | grep -Fx 'Pizduk 1.5.0'
-  printf '%s\n' '{"request_id":"previous-pizduk-version","action":"meta.version","status":"success"}' >> /var/lib/pizduk/history.jsonl
+  pizduk version | grep -Fx "Pizduk $baseline_version"
+  printf '{"request_id":"previous-pizduk-%s","action":"meta.version","status":"success"}\n' "$baseline_version" >> /var/lib/pizduk/history.jsonl
   pizduk update
   assert_cli
-  grep -F '"request_id":"previous-pizduk-version"' /var/lib/pizduk/history.jsonl
-fi
+  grep -F "\"request_id\":\"previous-pizduk-$baseline_version\"" /var/lib/pizduk/history.jsonl
+done
 echo "Final Pizduk migration qualified on $(. /etc/os-release; printf '%s' "$PRETTY_NAME")."

@@ -13,9 +13,9 @@ Run host-changing commands with `sudo`:
 sudo pizduk nginx install
 sudo pizduk nginx status
 sudo pizduk nginx conf
-sudo pizduk nginx start
+sudo pizduk nginx on
 sudo pizduk nginx reload
-sudo pizduk nginx stop
+sudo pizduk nginx off
 ```
 
 `install` installs only the Ubuntu `nginx` package. APT is non-interactive,
@@ -71,10 +71,10 @@ configuration path used by Pizduk.
 Certificate issuance uses Certbot standalone HTTP-01:
 
 ```bash
-sudo pizduk nginx stop
-sudo pizduk cert new kernel.example.com
-sudo pizduk cert new perimetr.example.com
-sudo pizduk nginx start
+sudo pizduk nginx off
+sudo pizduk certification new kernel.example.com
+sudo pizduk certification new perimetr.example.com
+sudo pizduk nginx on
 ```
 
 `cert new` installs Certbot automatically when it is missing. DNS must already
@@ -92,7 +92,7 @@ Before installing Certbot or requesting a certificate, Pizduk:
 On failure, resolver target, `/etc/resolv.conf` and `resolvectl status` are
 written to the bounded Pizduk run log. Pizduk deliberately does not replace the
 server's DNS configuration automatically: forcing public resolvers can break
-private zones, VPNs and provider metadata. `pizduk doctor` includes a lightweight
+private zones, VPNs and provider metadata. `pizduk emergency audit` includes a lightweight
 Let's Encrypt DNS check.
 
 For an Ubuntu host where `systemd-resolved` is genuinely misconfigured, inspect

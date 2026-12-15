@@ -34,7 +34,7 @@ jobs:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
           sh -n install.sh
-          ./pizduk version | grep -Fx "Pizduk $RELEASE_VERSION"
+          ./pizduk service version | grep -Fx "Pizduk $RELEASE_VERSION"
           go test ./...
           go vet ./...
           export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
@@ -65,6 +65,16 @@ jobs:
             --mount "type=bind,source=$PWD/release-artifacts/pizduk_${RELEASE_VERSION}_amd64.deb,target=/candidate.deb,readonly" \
             --mount "type=bind,source=$PWD/tests/terminal-workspace-smoke.sh,target=/smoke.sh,readonly" \
             ubuntu:24.04 sh /smoke.sh /candidate.deb --without-universe
+      - name: Verify Fail2ban on Ubuntu
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          for ubuntu in 22.04 24.04 26.04; do
+            docker run --rm \
+              --mount "type=bind,source=$PWD/release-artifacts/pizduk_${RELEASE_VERSION}_amd64.deb,target=/candidate.deb,readonly" \
+              --mount "type=bind,source=$PWD/tests/fail2ban-smoke.sh,target=/smoke.sh,readonly" \
+              "ubuntu:$ubuntu" sh /smoke.sh /candidate.deb
+          done
       - uses: actions/attest-build-provenance@v3
         with:
           subject-path: "release-artifacts/*"
@@ -74,8 +84,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            notes="$(mktemp)"
+            awk -v version="$RELEASE_VERSION" \
+              '$1 == "##" { if (active) exit; active = ($2 == version); next } active' \
+              .docs/CHANGELOG.md > "$notes"
             gh release create "$GITHUB_REF_NAME" release-artifacts/* \
-              --verify-tag --latest --generate-notes \
+              --verify-tag --latest --generate-notes --notes-file "$notes" \
               --title "Pizduk $RELEASE_VERSION"
           fi
           published="$(mktemp -d)"

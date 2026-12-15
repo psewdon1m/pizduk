@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 1.7.0 - 2026-12-15
+
+- Group CLI commands under ten prefixes with short aliases, retain the previous
+  spellings and JSON action IDs, and install `pk` alongside `pizduk`.
+- Add `service status` for runtime details and release-channel updates.
+- Align help columns and show `low`, `mid` and `high` risk levels in green, blue
+  and red. Use the rainbow for the command column.
+- Add Fail2ban status, on, off, banlist, reload and unban commands under
+  `firewall fail2ban`. Enable protection with the same SSH profile as
+  `system make_it_ready` and require confirmation for `off`.
+
 ## 1.6.0 - 2026-12-15
 
 - Add CLI and JSON actions to configure and restore the Micro editor and the

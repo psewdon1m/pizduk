@@ -137,26 +137,9 @@ func makeReady(ctx core.Context, _ core.Request, _ map[string]interface{}) core.
 	if run := runSystemctl(ctx, "restart", "systemd-journald"); run.ExitCode != 0 {
 		return commandFailed("JOURNAL_RESTART_FAILED", "journal_limits", run)
 	}
-	fail2banPath := hostPath(ctx.Env, fail2banJailPath)
-	ports := sshPorts(ctx.Env)
-	if err := atomicWrite(fail2banPath, fail2banSSHDJail(ports), 0644); err != nil {
-		return failed("FAIL2BAN_CONFIGURATION_FAILED", err.Error(), core.ExitGeneralFailure)
-	}
-	if run := runFail2ban(ctx, "-t"); run.ExitCode != 0 {
-		return commandFailed("FAIL2BAN_CONFIGURATION_INVALID", "validate_fail2ban", run)
-	}
-	if run := runSystemctl(ctx, "enable", "fail2ban"); run.ExitCode != 0 {
-		return commandFailed("FAIL2BAN_SERVICE_FAILED", "enable_fail2ban", run)
-	}
-	if run := runSystemctl(ctx, "restart", "fail2ban"); run.ExitCode != 0 {
-		return commandFailed("FAIL2BAN_SERVICE_FAILED", "restart_fail2ban", run)
-	}
-	fail2banService, fail2banStatus, ready := waitForFail2banSSHDJail(ctx, fail2banReadyAttempts, fail2banReadyInterval)
-	if !ready {
-		if fail2banService.ExitCode != 0 {
-			return commandFailed("FAIL2BAN_VERIFICATION_FAILED", "verify_fail2ban_service", fail2banService)
-		}
-		return commandFailed("FAIL2BAN_VERIFICATION_FAILED", "verify_sshd_jail", fail2banStatus)
+	fail2ban := enableFail2banSSH(ctx, true)
+	if fail2ban.Status != core.StatusSuccess {
+		return fail2ban
 	}
 	tools := map[string]string{}
 	for label, command := range map[string]string{"git": "git", "curl": "curl", "gpg": "gpg", editorPackage: editorPackage} {
@@ -172,19 +155,15 @@ func makeReady(ctx core.Context, _ core.Request, _ map[string]interface{}) core.
 		tools["fail2ban"] = firstLine(run.Stdout)
 	}
 	resources := loadManaged(ctx.Env)
-	resources.Packages = mergeUnique(resources.Packages, "git", "curl", "gnupg", editorPackage, "fail2ban")
-	resources.Services = mergeUnique(resources.Services, "fail2ban.service")
-	resources.Files = mergeUnique(resources.Files, journalPath, fail2banPath)
+	resources.Packages = mergeUnique(resources.Packages, "git", "curl", "gnupg", editorPackage)
+	resources.Files = mergeUnique(resources.Files, journalPath)
+	trackFail2ban(ctx.Env, &resources)
 	if err := saveManaged(ctx.Env, resources); err != nil {
 		return managedStateFailure(err)
 	}
 	return success("Base Ubuntu server packages and SSH protection are ready", true, map[string]interface{}{
-		"tools": tools,
-		"fail2ban": map[string]interface{}{
-			"jail":   "sshd",
-			"ports":  ports,
-			"status": firstLine(fail2banStatus.Stdout),
-		},
+		"tools":    tools,
+		"fail2ban": fail2ban.Data,
 	})
 }
 
@@ -195,9 +174,9 @@ func waitForFail2banSSHDJail(ctx core.Context, attempts int, interval time.Durat
 	var service adapters.CommandResult
 	var jail adapters.CommandResult
 	for attempt := 1; attempt <= attempts; attempt++ {
-		service = runSystemctl(ctx, "is-active", "--quiet", "fail2ban")
+		service = runSystemctl(ctx, "is-active", "--quiet", fail2banUnitName)
 		if service.ExitCode == 0 {
-			jail = runFail2ban(ctx, "status", "sshd")
+			jail = runFail2ban(ctx, "status", fail2banSSHJail)
 			if jail.ExitCode == 0 {
 				return service, jail, true
 			}
@@ -623,7 +602,7 @@ fi
 	if wasActive {
 		message = "Shared host Nginx updated and reloaded without interrupting the active service"
 	}
-	next := "Run pizduk nginx conf, issue certificates if needed, then run pizduk nginx start"
+	next := "Run pizduk nginx conf, issue certificates if needed, then run pizduk nginx on"
 	if wasActive {
 		next = "Cloudflare proxy ranges are active; use pizduk nginx conf and then pizduk nginx reload for future site changes"
 	}
@@ -1122,7 +1101,7 @@ func shutdownHost(ctx core.Context, _ core.Request, _ map[string]interface{}) co
 	if body, err := os.ReadFile(filepath.Join(ctx.Env.DataDir, "recovery", "active.json")); err == nil {
 		var existing recoveryPointer
 		if json.Unmarshal(body, &existing) == nil && (existing.Status == "active" || existing.Status == "applying") {
-			return failed("SHUTDOWN_ALREADY_ACTIVE", "A shutdown recovery state is already active; run pizduk recovery first", core.ExitPrecheckFailed)
+			return failed("SHUTDOWN_ALREADY_ACTIVE", "A shutdown recovery state is already active; run pizduk emergency recovery first", core.ExitPrecheckFailed)
 		}
 	}
 	bundle := captureRecoveryBundle(ctx)

@@ -9,14 +9,15 @@ The product UI is English-only by requirement.
 Implemented in this repository:
 
 - Go project structure for a self-contained Linux `amd64` binary.
-- Bootstrap launcher: `./pizduk init`, `./pizduk version`, `./pizduk help`.
+- The source bootstrap supports `./pizduk service init`,
+  `./pizduk service version` and `./pizduk service help`.
 - Shared scenario registry for CLI and machine JSON mode.
 - Interactive CLI prompts, a fixed terminal progress line and a separate strict
   JSON machine interface.
 - Input validation, one-time approvals, test mode, stale-lock recovery, bounded
   redacted run logs and concurrency-safe history.
-- Read commands: `version`, `help`, `info`, `doctor`, `history`, `ip status`,
-  `xray status`, `firewall status`, `docker info` and bounded `docker logs`.
+- Grouped CLI with a `pk` executable, group aliases and a `service status`
+  command for local runtime information and available updates.
 - Production system operations: base Ubuntu preparation with a managed
   Fail2ban SSH jail, reboot, reversible network lockdown/recovery and
   managed-scope exterminatus.
@@ -43,14 +44,15 @@ Release creation and publication are documented in
 [RELEASING.md](.docs/RELEASING.md).
 
 Agent Node installation and lifecycle commands are deliberately not part of
-Pizduk's registry, and Pizduk never reads Kernel. The `geo get` maintenance
+Pizduk's registry, and Pizduk never reads Kernel. The `xray get_geo` maintenance
 command updates Xray geodata in an operator-selected container; the separate
 host Xray commands manage only Pizduk's transparent outbound proxy.
 
 ## Production installation
 
-To upgrade an existing installation, run `sudo pizduk update` and then
-`sudo pizduk version`. For servers upgrading from the 1.4.0 transition
+To upgrade an existing installation, run `sudo pizduk service update` and then
+`sudo pizduk service version`. Use `sudo pizduk update` when upgrading from
+a version with the previous CLI layout. For servers upgrading from the 1.4.0 transition
 release, the version check also waits for any remaining state migration.
 
 For a fresh installation, download the prebuilt package with the installer.
@@ -62,7 +64,7 @@ curl -fsSL https://raw.githubusercontent.com/psewdon1m/pizduk/main/install.sh | 
 The installer validates Ubuntu/amd64, downloads the `.deb` over HTTPS, checks
 its SHA-256 and initializes Pizduk. Go is not required on the target VPS.
 
-The Debian package and executable are named `pizduk`. See the
+The Debian package installs `pizduk` and the short command `pk`. See the
 [installation guide](docs/installation.md) for runtime paths and migration checks.
 
 ## Build
@@ -70,7 +72,7 @@ The Debian package and executable are named `pizduk`. See the
 ```bash
 make test
 make build
-make deb VERSION=1.6.0
+make deb VERSION=1.7.0
 ```
 
 The local development machine must have Go installed. The target runtime does not need Go when installed from the built package.
@@ -78,33 +80,25 @@ The local development machine must have Go installed. The target runtime does no
 ## CLI examples
 
 ```bash
-pizduk version
-pizduk doctor
-pizduk mir --test
-pizduk firewall status
-pizduk fw status
-pizduk firewall open 80 tcp --test
-pizduk geo get
-pizduk geo get node
-pizduk geo get node --test
-pizduk xray install --test
-pizduk xray config
-pizduk xray on
-pizduk ip status
-pizduk xray status
-pizduk nginx install --test
-pizduk nginx conf
-pizduk nginx status
-pizduk cert new example.com
+pk serv help
+pk serv status
+pk sys mir --test
+pk emrg audit
+pk fw open 80 tcp --test
+pk dck status
+pk xray get_geo node --test
+pk xray ip status
+pk ngnx status
+pk cert new example.com
 ```
 
-See the [terminal workspace commands](docs/commands.md#terminal-workspace) to
-set up or restore Micro and the Kali-style Bash prompt.
+See the [command reference](docs/commands.md) for the ten groups, their aliases
+and the commands for setting up or restoring Micro and the Kali-style Bash prompt.
 
 When a required CLI argument is omitted, Pizduk asks for it in the terminal.
 Mutating commands stream their command output above one fixed bottom progress
-line, then print the final result after that line is cleared. Dangerous commands
-ask for an explicit confirmation. JSON responses are emitted only by
+line, then print the final result after that line is cleared. Commands labeled
+`high` ask for an explicit confirmation. JSON responses are emitted only by
 `pizduk machine`. Human CLI responses are framed with separators and use
 TTY-only true-color status highlighting; `NO_COLOR` disables ANSI colors.
 

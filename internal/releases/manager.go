@@ -69,17 +69,30 @@ func ManifestURL(product string) string {
 	return defaultManifestURL
 }
 
+// Latest loads the Pizduk release manifest without downloading the installer.
+func (m Manager) Latest(ctx context.Context) (Manifest, error) {
+	return m.latest(ctx, ManifestURL(core.ProductName))
+}
+
+func (m Manager) latest(ctx context.Context, manifestURL string) (Manifest, error) {
+	manifest, err := m.loadManifest(ctx, manifestURL)
+	if err != nil {
+		return Manifest{}, err
+	}
+	if manifest.Product != core.ProductName {
+		return Manifest{}, fmt.Errorf("unsupported manifest product %q", manifest.Product)
+	}
+	return manifest, nil
+}
+
 func (m Manager) Execute(ctx context.Context, product, action string) (Manifest, string, error) {
 	if product != core.ProductName {
 		return Manifest{}, "", errors.New("Pizduk only manages its own release lifecycle")
 	}
 	manifestURL := ManifestURL(product)
-	manifest, err := m.loadManifest(ctx, manifestURL)
+	manifest, err := m.latest(ctx, manifestURL)
 	if err != nil {
 		return Manifest{}, "", err
-	}
-	if manifest.Product != core.ProductName {
-		return Manifest{}, "", fmt.Errorf("unsupported manifest product %q", manifest.Product)
 	}
 	installerPath, cleanup, err := m.downloadVerified(ctx, manifestURL, manifest.Installer)
 	if err != nil {
@@ -159,7 +172,7 @@ func (m Manager) download(ctx context.Context, rawURL string) ([]byte, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("download %s returned HTTP %d", rawURL, resp.StatusCode)
+		return nil, fmt.Errorf("release download returned HTTP %d", resp.StatusCode)
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, maxDownloadBytes))
 }

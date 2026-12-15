@@ -5,6 +5,8 @@ set -eu
 package=${1:?Pizduk Debian package is required}
 export DEBIAN_FRONTEND=noninteractive
 export TERM=xterm-256color
+# Start headless before adding the explicit graphical clipboard test cases.
+unset DISPLAY WAYLAND_DISPLAY XDG_SESSION_TYPE
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -18,9 +20,9 @@ if [ "${2:-}" = --without-universe ]; then
         exit 1
     fi
     dpkg -i "$package"
-    pizduk editor micro --root
+    pk cust editor micro --root
     test "$(readlink -f /usr/bin/editor)" = /usr/bin/micro
-    pizduk editor reset --root
+    pk cust editor reset --root
     test "$(readlink -f /usr/bin/editor)" = /usr/bin/nano
     cmp "$work/sources-before" "$sources"
     echo 'Verified signed Universe installation with unchanged system APT sources.'
@@ -55,7 +57,7 @@ cp /root/.bashrc "$work/root-original"
 cp /root/.profile "$work/root-login-original"
 
 echo 'Checking dry runs and per-account prompt configuration.'
-if as_account pizduk prompt kali --test > "$work/plan"; then
+if as_account pk cust prompt kali --test > "$work/plan"; then
     echo 'Expected a dry-run exit code' >&2
     exit 1
 else
@@ -64,14 +66,14 @@ fi
 grep -F '[planned]' "$work/plan"
 cmp "$work/user-original" "$home/.bashrc"
 cmp "$work/root-original" /root/.bashrc
-as_account pizduk prompt kali --root
+as_account pk cust prompt kali --root
 cmp "$work/user-original" "$home/.bashrc"
 grep -F '# >>> pizduk prompt' /root/.bashrc
-as_account pizduk prompt reset --root
+as_account pk cust prompt reset --root
 cmp "$work/root-original" /root/.bashrc
 
 printf '%s\n' 'if syntax_error' >> /root/.bashrc
-if as_account pizduk prompt kali > "$work/syntax-error" 2>&1; then
+if as_account pk cust prompt kali > "$work/syntax-error" 2>&1; then
     echo 'Invalid Bash startup file was accepted' >&2
     exit 1
 fi
@@ -79,8 +81,8 @@ grep -F 'Bash syntax validation failed' "$work/syntax-error"
 cmp "$work/user-original" "$home/.bashrc"
 cp "$work/root-original" /root/.bashrc
 
-as_account pizduk prompt kali
-as_account pizduk prompt kali | grep -F 'already matches'
+as_account pk cust prompt kali
+as_account pk cust prompt kali | grep -F 'already matches'
 test "$(stat -c %U "$home/.bashrc")" = "$account"
 test "$(grep -c '^# >>> pizduk prompt' "$home/.bashrc")" -eq 1
 test "$(grep -c '^# >>> pizduk prompt' /root/.bashrc)" -eq 1
@@ -101,11 +103,11 @@ for path, name, marker, frame, identity in (
     assert f"┌──({name}㉿" in text and f"\n└─{marker} " in text, text
 PY
 
-as_account pizduk prompt reset --user "$account"
+as_account pk cust prompt reset --user "$account"
 cmp "$work/user-original" "$home/.bashrc"
 grep -F '# >>> pizduk prompt' /root/.bashrc
-as_account pizduk prompt reset
-as_account pizduk prompt reset | grep -F 'already matches'
+as_account pk cust prompt reset
+as_account pk cust prompt reset | grep -F 'already matches'
 cmp "$work/root-original" /root/.bashrc
 cmp "$work/user-login-original" "$home/.profile"
 cmp "$work/root-login-original" /root/.profile
@@ -119,7 +121,7 @@ update-alternatives --query editor > "$work/editor-original"
 editor_before=$(readlink -f /usr/bin/editor)
 editor_registration=$(sed -n 's/^Value: //p' "$work/editor-original")
 
-as_account env MICRO_CONFIG_HOME="$home/custom-micro" pizduk editor micro
+as_account env MICRO_CONFIG_HOME="$home/custom-micro" pk cust editor micro
 test "$(readlink -f /usr/bin/editor)" = /usr/bin/micro
 test "$(stat -c %U "$home/custom-micro/settings.json")" = "$account"
 micro -version | grep -F 'Version:'
@@ -131,34 +133,34 @@ from pathlib import Path
 settings = json.loads(Path(sys.argv[1]).read_text())
 assert settings == {"clipboard": "internal", "tabsize": 8}, settings
 PY
-as_account env MICRO_CONFIG_HOME="$home/custom-micro" pizduk editor micro | grep -F 'already matches'
+as_account env MICRO_CONFIG_HOME="$home/custom-micro" pk cust editor micro | grep -F 'already matches'
 
 # Reset from a session that no longer specifies the custom Micro directory.
-as_account pizduk editor reset
+as_account pk cust editor reset
 test "$(readlink -f /usr/bin/editor)" = "$editor_before"
 update-alternatives --query editor > "$work/editor-after"
 cmp "$work/editor-original" "$work/editor-after"
 cmp "$work/user-original" "$home/.bashrc"
 cmp "$work/user-login-original" "$home/.profile"
 cmp "$work/settings-original" "$home/custom-micro/settings.json"
-as_account pizduk editor reset | grep -F 'already matches'
+as_account pk cust editor reset | grep -F 'already matches'
 
 echo 'Checking automatic clipboard selection and independent prompt settings.'
 update-alternatives --set editor "$editor_registration"
-as_account env TERM=xterm-kitty pizduk editor micro
+as_account env TERM=xterm-kitty pk cust editor micro
 grep -F '"clipboard": "terminal"' "$home/.config/micro/settings.json"
-as_account env XDG_SESSION_TYPE=x11 DISPLAY=:88 pizduk editor micro
+as_account env XDG_SESSION_TYPE=x11 DISPLAY=:88 pk cust editor micro
 command -v xclip
 grep -F '"clipboard": "external"' "$home/.config/micro/settings.json"
-as_account env XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-test pizduk editor micro
+as_account env XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-test pk cust editor micro
 command -v wl-copy
 grep -F '"clipboard": "external"' "$home/.config/micro/settings.json"
-as_account pizduk prompt kali
-as_account pizduk editor reset
+as_account pk cust prompt kali
+as_account pk cust editor reset
 update-alternatives --query editor | grep -Fx 'Status: manual'
 grep -F '# >>> pizduk prompt' "$home/.bashrc"
 test ! -e "$home/.config/micro/settings.json"
-as_account pizduk prompt reset
+as_account pk cust prompt reset
 cmp "$work/user-original" "$home/.bashrc"
 cmp "$work/root-original" /root/.bashrc
 

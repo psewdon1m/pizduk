@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"pizduk/internal/adapters"
 	"pizduk/internal/core"
@@ -24,7 +25,7 @@ import (
 )
 
 var (
-	version         = "1.6.0"
+	version         = "1.7.0"
 	protocolVersion = "1"
 	buildID         = "source"
 )
@@ -32,6 +33,7 @@ var (
 const (
 	outputSeparator = "-----------------------------------------------"
 	ansiGood        = "\x1b[38;2;98;255;140m"
+	ansiBlue        = "\x1b[38;2;97;175;239m"
 	ansiBad         = "\x1b[38;2;248;61;61m"
 	ansiNeutral     = "\x1b[38;2;255;255;255m"
 	ansiReset       = "\x1b[0m"
@@ -80,18 +82,18 @@ func main() {
 		os.Exit(code)
 	}
 
-	if args[0] == "help" {
+	match, positional, ok := registry.MatchCLI(args)
+	if ok && match.Scenario.ID == "meta.help" {
 		printFramed(os.Stdout, stdoutColor, func(w io.Writer) {
-			if len(args) == 1 {
+			if len(positional) == 0 {
 				printHelpWithColor(w, registry, stdoutColor)
 			} else {
-				printCommandHelp(w, registry, args[1:])
+				printCommandHelp(w, registry, positional, stdoutColor)
 			}
 		})
 		os.Exit(core.ExitSuccess)
 	}
 
-	match, positional, ok := registry.MatchCLI(args)
 	if !ok {
 		printFramed(os.Stderr, stderrColor, func(w io.Writer) {
 			fmt.Fprintf(w, "%s\n\n", colorize(stderrColor, toneBad, "Invalid command: "+strings.Join(args, " ")))
@@ -221,15 +223,19 @@ func printFramed(w io.Writer, color bool, render func(io.Writer)) {
 }
 
 func colorize(enabled bool, tone outputTone, value string) string {
-	if !enabled {
-		return value
-	}
 	color := ansiNeutral
 	switch tone {
 	case toneGood:
 		color = ansiGood
 	case toneBad:
 		color = ansiBad
+	}
+	return colorizeANSI(enabled, color, value)
+}
+
+func colorizeANSI(enabled bool, color string, value string) string {
+	if !enabled {
+		return value
 	}
 	return color + value + ansiNeutral
 }
@@ -360,7 +366,7 @@ func readCLIValue(reader *bufio.Reader, secret bool) (string, error) {
 }
 
 func promptApproval(w io.Writer, reader *bufio.Reader, scenario core.Scenario, result core.Result) (*core.Approval, bool) {
-	fmt.Fprintf(w, "\nDangerous operation: %s\n", scenario.Title)
+	fmt.Fprintf(w, "\nHigh-risk operation: %s\n", scenario.Title)
 	if len(result.Plan) > 0 {
 		fmt.Fprintln(w, "Plan:")
 		for _, step := range result.Plan {
@@ -518,15 +524,24 @@ func printHelpWithColor(w io.Writer, registry *core.Registry, color bool) {
 	fmt.Fprintln(w, "Pizduk - system CLI assistant for Ubuntu Server")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Usage:")
-	fmt.Fprintln(w, "  pizduk <command> [arguments] [--test]")
+	fmt.Fprintln(w, "  pizduk <group> <command> [arguments] [--test]")
+	fmt.Fprintln(w, "  pk <group> <command> [arguments] [--test]")
 	fmt.Fprintln(w, "  pizduk machine")
 	fmt.Fprintln(w)
-	fmt.Fprintln(w, "Commands:")
+	const riskWidth = 4
+	const aliasLabel = "aliases: "
+	commandWidth := 28
+	type helpRow struct {
+		command string
+		risk    core.Risk
+		title   string
+		aliases []string
+	}
 	items := registry.All()
 	sort.Slice(items, func(i, j int) bool {
 		return strings.Join(items[i].CLIPath, " ") < strings.Join(items[j].CLIPath, " ")
 	})
-	groups := make(map[string][]core.Scenario)
+	groups := make(map[string][]helpRow)
 	groupNames := make([]string, 0)
 	for _, item := range items {
 		if len(item.CLIPath) == 0 {
@@ -536,29 +551,48 @@ func printHelpWithColor(w io.Writer, registry *core.Registry, color bool) {
 		if _, exists := groups[group]; !exists {
 			groupNames = append(groupNames, group)
 		}
-		groups[group] = append(groups[group], item)
+		command := strings.Join(item.CLIPath, " ")
+		aliases := formatCLIPaths(item.CLIAliases)
+		commandWidth = max(commandWidth, utf8.RuneCountInString(command))
+		for _, alias := range aliases {
+			commandWidth = max(commandWidth, 2+len(aliasLabel)+utf8.RuneCountInString(alias))
+		}
+		groups[group] = append(groups[group], helpRow{command, item.Risk, item.Title, aliases})
 	}
 	sort.Strings(groupNames)
+	fmt.Fprintf(w, "  %-*s  %-*s  %s\n", commandWidth+2, "Commands", riskWidth, "Risk", "Description")
 	for index, group := range groupNames {
-		if index > 0 {
-			fmt.Fprintln(w)
-		}
-		if color {
-			fmt.Fprint(w, rainbowGroupColor(index, len(groupNames)))
-		}
-		fmt.Fprintf(w, "  %s\n", strings.ToUpper(group))
-		for _, item := range groups[group] {
-			fmt.Fprintf(w, "    %-26s %-10s %s\n", strings.Join(item.CLIPath, " "), item.Risk, item.Title)
-			if len(item.CLIAliases) > 0 {
-				fmt.Fprintf(w, "      aliases: %s\n", strings.Join(formatCLIPaths(item.CLIAliases), ", "))
+		fmt.Fprintln(w)
+		groupColor := rainbowGroupColor(index, len(groupNames))
+		fmt.Fprintf(w, "  %s\n", colorizeANSI(color, groupColor, strings.ToUpper(group)))
+		for _, row := range groups[group] {
+			label, riskColor := cliRiskLabel(row.risk)
+			command := fmt.Sprintf("%-*s", commandWidth, row.command)
+			risk := fmt.Sprintf("%-*s", riskWidth, label)
+			fmt.Fprintf(w, "    %s  %s  %s\n", colorizeANSI(color, groupColor, command),
+				colorizeANSI(color, riskColor, risk), row.title)
+			prefix := aliasLabel
+			for _, alias := range row.aliases {
+				fmt.Fprintf(w, "      %s\n", colorizeANSI(color, groupColor, prefix+alias))
+				prefix = strings.Repeat(" ", len(aliasLabel))
 			}
-		}
-		if color {
-			fmt.Fprint(w, ansiNeutral)
 		}
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Machine mode accepts a single JSON request on stdin and returns JSON on stdout.")
+}
+
+func cliRiskLabel(risk core.Risk) (label string, color string) {
+	switch risk {
+	case core.RiskRead:
+		return "low", ansiGood
+	case core.RiskChange:
+		return "mid", ansiBlue
+	case core.RiskDangerous:
+		return "high", ansiBad
+	default:
+		return "—", ansiNeutral
+	}
 }
 
 func rainbowGroupColor(index int, total int) string {
@@ -586,7 +620,7 @@ func rainbowGroupColor(index int, total int) string {
 	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm", r, g, b)
 }
 
-func printCommandHelp(w io.Writer, registry *core.Registry, path []string) {
+func printCommandHelp(w io.Writer, registry *core.Registry, path []string, color bool) {
 	items := registry.FindCLIGroup(path)
 	if len(items) == 0 {
 		fmt.Fprintf(w, "No help found for: %s\n", strings.Join(path, " "))
@@ -598,7 +632,8 @@ func printCommandHelp(w io.Writer, registry *core.Registry, path []string) {
 		if len(item.CLIAliases) > 0 {
 			fmt.Fprintf(w, "Aliases: %s\n", strings.Join(formatCLIPaths(item.CLIAliases), ", "))
 		}
-		fmt.Fprintf(w, "Risk: %s\n", item.Risk)
+		label, riskColor := cliRiskLabel(item.Risk)
+		fmt.Fprintf(w, "Risk: %s\n", colorizeANSI(color, riskColor, label))
 		if item.Description != "" {
 			fmt.Fprintf(w, "%s\n", item.Description)
 		}
@@ -664,7 +699,7 @@ func printResultWithColor(w io.Writer, result core.Result, color bool) {
 	}
 
 	if result.Status == core.StatusApprovalRequired {
-		fmt.Fprintln(w, "This dangerous operation requires interactive confirmation.")
+		fmt.Fprintln(w, "This high-risk operation requires interactive confirmation.")
 		if len(result.Plan) > 0 {
 			fmt.Fprintln(w, "Plan:")
 			for _, step := range result.Plan {

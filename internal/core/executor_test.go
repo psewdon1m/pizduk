@@ -12,6 +12,25 @@ import (
 	"time"
 )
 
+func TestReadAndChangeScenariosExecuteWithoutApproval(t *testing.T) {
+	for _, risk := range []Risk{RiskRead, RiskChange} {
+		t.Run(string(risk), func(t *testing.T) {
+			env := testCoreEnvironment(t)
+			registry := NewRegistry()
+			registry.Add(Scenario{
+				ID: "approval.test", Risk: risk, ReadOnly: risk == RiskRead,
+				Handler: func(_ Context, _ Request, _ map[string]interface{}) Result {
+					return Result{Status: StatusSuccess, Message: "Handler executed"}
+				},
+			})
+			result := Execute(context.Background(), registry, env, Request{Action: "approval.test", Source: "test"})
+			if result.Status != StatusSuccess || result.Message != "Handler executed" || result.ApprovalID != "" {
+				t.Fatalf("expected execution without approval, got %#v", result)
+			}
+		})
+	}
+}
+
 func TestDangerousApprovalMustBeIssuedAndIsSingleUse(t *testing.T) {
 	env := testCoreEnvironment(t)
 	registry := NewRegistry()

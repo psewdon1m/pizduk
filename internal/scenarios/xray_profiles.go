@@ -94,7 +94,7 @@ func xrayConfigEdit(ctx core.Context, req core.Request, _ map[string]interface{}
 	}
 	editor := terminalEditor()
 	if editor == "" {
-		return xrayConfigFailure("EDITOR_NOT_FOUND", "No terminal editor is available. Run sudo pizduk editor micro.", "edit", core.ExitPrecheckFailed)
+		return xrayConfigFailure("EDITOR_NOT_FOUND", "No terminal editor is available. Run sudo pizduk customization editor micro.", "edit", core.ExitPrecheckFailed)
 	}
 
 	profilesPath := hostPath(ctx.Env, xrayProfilesPath)

@@ -27,10 +27,10 @@ done
 
 case "$action" in
   update)
-    curl -fsSL --retry 3 "$downloads/pizduk-v1.5.0/pizduk_1.5.0_amd64.deb" -o "$work/previous.deb"
-    printf '%s  %s\n' 79a10c6d474f1a61adedefa6957e27ea0f78d3a6b2c4190a5c89b43eee1e4074 "$work/previous.deb" | sha256sum -c -
+    curl -fsSL --retry 3 "$downloads/pizduk-v1.6.0/pizduk_1.6.0_amd64.deb" -o "$work/previous.deb"
+    printf '%s  %s\n' 79c778c8dc4ab7f2c2ff8ef045b152c0a115284ddb7f57aaf11dcb8ef506ff03 "$work/previous.deb" | sha256sum -c -
     dpkg -i "$work/previous.deb"
-    pizduk version | grep -Fx 'Pizduk 1.5.0'
+    pizduk version | grep -Fx 'Pizduk 1.6.0'
     printf '%s\n' '{"request_id":"public-release-update","action":"meta.version","status":"success"}' >> /var/lib/pizduk/history.jsonl
     pizduk update
     grep -F '"request_id":"public-release-update"' /var/lib/pizduk/history.jsonl
@@ -43,7 +43,10 @@ case "$action" in
 esac
 
 test "$(dpkg-query -W -f='${Version}' pizduk)" = "$version"
-pizduk version | grep -Fx "Pizduk $version"
-pizduk help editor | grep -F 'pizduk editor micro'
-pizduk help prompt | grep -F 'pizduk prompt kali'
+pk serv version | grep -Fx "Pizduk $version"
+pk serv help | grep -E '^  Commands +Risk +Description$'
+pk serv help cust editor | grep -F 'Usage: pizduk customization editor micro'
+pk serv help cust prompt | grep -F 'Usage: pizduk customization prompt kali'
+pk serv help fw fail2ban banlist | grep -Fx 'Usage: pizduk firewall fail2ban banlist [jail]'
+pk fw fail2ban status | grep -Fx 'Fail2ban is not installed'
 printf 'Public Pizduk %s %s verified.\n' "$version" "$action"

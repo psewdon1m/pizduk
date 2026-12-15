@@ -1,6 +1,6 @@
 APP := pizduk
 PACKAGE := pizduk
-VERSION ?= 1.6.0
+VERSION ?= 1.7.0
 BUILD_ID ?= local
 GO ?= go
 DIST := dist
@@ -32,6 +32,7 @@ deb: build
 	mkdir -p $(DIST)/debroot/usr/lib/pizduk
 	mkdir -p $(DIST)/debroot/usr/share/doc/pizduk/examples
 	cp $(BIN)/$(APP) $(DIST)/debroot/usr/bin/$(APP)
+	ln -s $(APP) $(DIST)/debroot/usr/bin/pk
 	sed 's/^Version:.*/Version: $(VERSION)/' packaging/debian/control > $(DIST)/debroot/DEBIAN/control
 	cp packaging/debian/postinst $(DIST)/debroot/DEBIAN/postinst
 	cp install.sh $(DIST)/debroot/usr/lib/pizduk/install.sh

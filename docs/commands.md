@@ -1,40 +1,51 @@
 # Commands
 
-## Release management
-
-```text
-pizduk update
-```
-
-Pizduk manages only its own release lifecycle. Agent Node installation,
-updates, repair and removal are handled by Agent Node's installer.
+The Debian package installs both `pizduk` and `pk`. Use either executable
+with any group or alias, including under `sudo`. For example,
+`pk serv status` runs `pizduk service status`. Existing command spellings
+continue to work as compatibility aliases.
 
 CLI commands prompt for omitted required values. Mutating commands stream child
 command output above a single fixed bottom progress line. The progress line is
-cleared before the final framed result is printed at the bottom. Dangerous
-commands require an explicit interactive confirmation. Scripts and agents
+cleared before the final framed result is printed at the bottom. Only commands
+labeled `high` require an explicit interactive confirmation. Scripts and agents
 should use `pizduk machine` for JSON requests and responses.
 
-Human CLI responses are enclosed by separators. Interactive terminals use
-true-color status highlighting: `#62FF8C` for successful states, `#F83D3D` for
-failures, and white for neutral output. ANSI colors are omitted when output is
-redirected, when `TERM=dumb`, or when the `NO_COLOR` environment variable is
-present. Machine-mode JSON never contains terminal formatting.
+Human CLI responses are enclosed by separators. In the help table, rainbow
+colors identify command groups in the first column. The Risk column shows
+`low` in green, `mid` in blue and `high` in red. Descriptions use neutral white.
+Results use `#62FF8C` for success, `#F83D3D` for failure and white for neutral
+output. ANSI colors are omitted when output is redirected, when `TERM=dumb`
+or when `NO_COLOR` is set. Machine-mode JSON is plain text.
 
-## Meta
+## Service (`serv`)
 
-- `pizduk help`
-- `pizduk help [command]`
-- `pizduk version`
-- `pizduk history`
+- `pizduk service status`
+- `pizduk service help [group] [command]`
+- `pizduk service history`
+- `pizduk service version`
+- `pizduk service update [--test]`
+- `pizduk service init [--test]`
 
-## Terminal workspace
+`service status` reports the installed version, protocol, build, platform and
+runtime directories. It checks the same release manifest as `service update`
+for a newer version without downloading the installer or applying changes.
+If the channel is unavailable, the command prints local status and reports
+the update status as unknown.
+
+Pizduk manages its own release lifecycle. Agent Node installation, updates,
+repair and removal are handled by Agent Node's installer.
+
+Use `pk serv help` for the overview or `pk serv help dck status` for a specific
+command. JSON requests use `pk machine` or `pizduk machine`.
+
+## Customization (`cust`)
 
 ```bash
-sudo pizduk editor micro
-sudo pizduk editor reset
-sudo pizduk prompt kali
-sudo pizduk prompt reset
+sudo pizduk customization editor micro
+sudo pizduk customization editor reset
+sudo pizduk customization prompt kali
+sudo pizduk customization prompt reset
 ```
 
 The editor commands install Micro as needed, configure `EDITOR` and `VISUAL`
@@ -62,21 +73,17 @@ Both features support `--test`. The JSON action IDs are `editor.micro`,
 inputs are `user` and `root_only`. Configuration backups are stored in
 `~/.local/state/pizduk/terminal-backups` for each affected account.
 
-## System
+## System (`sys`)
 
-- `pizduk doctor`
-- `pizduk info`
-- `pizduk make_it_ready [--test]`
-- `pizduk mir [--test]` (alias for `make_it_ready`)
-- `pizduk reboot [--test]`
-- `pizduk shutdown [--test]`
-- `pizduk recovery [--test]`
-- `pizduk exterminatus [--test]`
+- `pizduk system status`
+- `pizduk system make_it_ready [--test]`
+- `pizduk system mir [--test]` (alias for `make_it_ready`)
+- `pizduk system reboot [--test]`
 
 `make_it_ready` and `mir` also install Fail2ban, configure an SSH jail for the
 ports declared by OpenSSH, validate the configuration, and enable the service.
 They also install the editor package for interactive configuration. After
-`pizduk editor micro`, system preparation uses Micro.
+`pizduk customization editor micro`, system preparation uses Micro.
 APT commands run by this full-system preparation workflow have a two-hour
 per-command limit so large distribution upgrades are not interrupted by the
 short timeout used for ordinary package operations.
@@ -84,7 +91,14 @@ Pizduk writes its override to
 `/etc/fail2ban/jail.d/90-pizduk-sshd.local` with the `systemd` backend, a
 10-minute observation window, five retries, and a one-hour ban.
 
-## Firewall
+## Emergency (`emrg`)
+
+- `pizduk emergency audit`
+- `pizduk emergency shutdown [--test]`
+- `pizduk emergency recovery [--test]`
+- `pizduk emergency exterminatus [--test]`
+
+## Firewall (`fw`)
 
 Every `pizduk firewall ...` command also accepts the `pizduk fw ...` alias.
 
@@ -94,27 +108,32 @@ Every `pizduk firewall ...` command also accepts the `pizduk fw ...` alias.
 - `pizduk firewall open [port] [protocol] [--test]`
 - `pizduk firewall close [port] [protocol] [--test]`
 
-## Docker
+### Fail2ban
+
+| Command | Risk | Behavior |
+| --- | --- | --- |
+| `pk fw fail2ban status` | low | Shows installation, service state, autostart, active jails and SSH jail statistics. |
+| `pk fw fail2ban on [--test]` | mid | Installs Fail2ban if needed, applies the same SSH jail as `pk sys mir` and enables autostart. |
+| `pk fw fail2ban off [--test]` | high | Stops the daemon and all active jails, disables autostart and retains configuration files. |
+| `pk fw fail2ban banlist [jail]` | low | Lists currently banned IPs. `bans` is an alias. |
+| `pk fw fail2ban reload [--test]` | mid | Validates the configuration and reloads the active daemon in place. |
+| `pk fw fail2ban unban <ip> [jail] [--test]` | mid | Removes one IPv4 or IPv6 ban from the selected jail. |
+
+The optional jail defaults to `sshd`. Use `sudo` for changes or when the
+Fail2ban socket is restricted to root. Of these commands, only `off` requires
+explicit confirmation.
+
+## Docker (`dck`)
 
 - `pizduk docker install [--test]`
 - `pizduk docker uninstall [--test]`
-- `pizduk docker info`
+- `pizduk docker status`
 - `pizduk docker logs [lines]`
 - `pizduk docker clean [--test]`
 - `pizduk docker up [path] [--test]`
 - `pizduk docker down [path] [--test]`
 
-## Proxy IP
-
-- `pizduk ip status`
-
-`ip status` queries `https://ipinfo.io/json` strictly through the local HTTP
-proxy at `http://127.0.0.1:18080`. Environment proxy and no-proxy settings are
-ignored. The command prints the public IP, country, region, city and network
-organization, and fails clearly when Xray is stopped or unhealthy. It does not
-require `curl` or `jq`.
-
-## Xray transparent proxy
+## Xray
 
 - `pizduk xray install [--test]`
 - `pizduk xray status`
@@ -122,6 +141,18 @@ require `curl` or `jq`.
 - `pizduk xray on [profile] [--test]`
 - `pizduk xray off [--test]`
 - `pizduk xray uninstall [--test]`
+- `pizduk xray get_geo [container] [--test]`
+- `pizduk xray ip status`
+
+### Proxy IP
+
+`xray ip status` queries `https://ipinfo.io/json` strictly through the local HTTP
+proxy at `http://127.0.0.1:18080`. Environment proxy and no-proxy settings are
+ignored. The command prints the public IP, country, region, city and network
+organization, and fails clearly when Xray is stopped or unhealthy. It does not
+require `curl` or `jq`.
+
+### Transparent proxy
 
 `xray install` downloads the current official Linux amd64 Xray archive and its
 published digest, verifies SHA-256, and installs a dedicated `pizduk-xray`
@@ -151,7 +182,7 @@ services remain reachable.
 The routing and Xray services are enabled across reboots. Routing starts first
 and remains installed if Xray crashes, so internet traffic fails closed instead
 of leaking directly; systemd continually attempts to restart Xray. Use
-`pizduk xray status` or `pizduk ip status` to inspect the failure. `xray off` is
+`pizduk xray status` or `pizduk xray ip status` to inspect the failure. `xray off` is
 an explicit fail-open transition: it disables both services, removes only the
 Pizduk nftables table and restores direct connectivity. While traffic is being
 blocked after an Xray failure, `xray status` itself returns an error rather than
@@ -159,12 +190,10 @@ reporting a healthy state. `xray uninstall` first turns routing off, then delete
 the Xray binary, geodata, systemd units, profiles, generated config, state and
 dedicated user. Shared Ubuntu networking packages are preserved.
 
-## Xray geodata
-
-- `pizduk geo get [container] [--test]`
+### Geodata
 
 When the container argument is omitted, the interactive CLI asks for its name.
-For scripts, pass it directly, for example `pizduk geo get node`. The command
+For scripts, pass it directly, for example `pizduk xray get_geo node`. The command
 updates `geosite.dat` and `geoip.dat` under `/usr/local/share/xray` in the
 selected container. It downloads both files and their published SHA-256
 checksums from the
@@ -182,14 +211,14 @@ container writable layer, recreating the container from its image will discard
 the update; mount `/usr/local/share/xray` persistently when updates must survive
 container recreation.
 
-## Shared host Nginx
+## Nginx (`ngnx`, `ngnix`)
 
 - `pizduk nginx install [--test]`
 - `pizduk nginx status`
 - `pizduk nginx conf [config]`
-- `pizduk nginx start [--test]`
+- `pizduk nginx on [--test]`
 - `pizduk nginx reload [--test]`
-- `pizduk nginx stop [--test]`
+- `pizduk nginx off [--test]`
 - `pizduk nginx uninstall [--test]`
 
 `nginx install` installs only the Ubuntu Nginx package, keeps or creates
@@ -215,25 +244,25 @@ removes `/etc/nginx`, `/var/log/nginx`, `/var/cache/nginx`, `/var/lib/nginx`
 and the Pizduk Certbot renewal hooks. Let's Encrypt certificates under
 `/etc/letsencrypt` are deliberately preserved.
 
-## Users
+## Users (`usr`)
 
-- `pizduk user add [username] [--test]`
-- `pizduk user delete [username] [--test]`
-- `pizduk password_change [username] [--test]`
+- `pizduk users add [username] [--test]`
+- `pizduk users delete [username] [--test]`
+- `pizduk users password_change [username] [--test]`
 
-## Certificates
+## Certification (`cert`)
 
-- `pizduk cert status`
-- `pizduk cert new [domain] [--test]`
-- `pizduk cert cp [certificate-name] [destination] [--test]`
-- `pizduk cert delete [certificate-name] [--test]`
+- `pizduk certification status`
+- `pizduk certification new [domain] [--test]`
+- `pizduk certification cp [certificate-name] [destination] [--test]`
+- `pizduk certification delete [certificate-name] [--test]`
 
-`cert status` lists certificate directories from `/etc/letsencrypt/live`. For
+`certification status` lists certificate directories from `/etc/letsencrypt/live`. For
 each certificate it prints the name, X.509 issuance date and time, and the
 absolute paths to `fullchain.pem` and `privkey.pem`.
 
-`cert new` is idempotent: when both certificate and private-key files already
-exist for the requested name, it returns success without contacting Let's
+`certification new` returns success when both certificate and private-key files
+already exist for the requested name, without contacting Let's
 Encrypt. Otherwise it installs Certbot automatically when absent. Certificate
 issuance uses standalone HTTP-01 and therefore requires port 80 to be free;
 stop Nginx before issuing the certificate. Before changing packages or calling

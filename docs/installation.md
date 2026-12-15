@@ -6,13 +6,14 @@ Debian package supports Ubuntu 22.04, 24.04 and 26.04 on amd64.
 ## Update an existing installation
 
 ```bash
-sudo pizduk update
-sudo pizduk version
+sudo pizduk service update
+sudo pizduk service version
 ```
 
 The installer verifies the release and upgrades the installed package.
-The terminal workspace commands in 1.6.0 apply their settings when invoked.
-[Terminal workspace commands](commands.md#terminal-workspace)
+The [terminal customization commands](commands.md#customization-cust) apply
+their settings when invoked. Use `sudo pizduk update` when upgrading from a
+version with the previous CLI layout.
 
 ### Upgrading from the 1.4.0 bridge
 
@@ -38,18 +39,19 @@ deferred, the worker records errors in `/var/log/pizduk-name-migration.log`.
 A subsequent Pizduk invocation retries an interrupted migration.
 
 For hosts still on 1.3.3, use the preserved `sindri update` channel once to
-reach 1.4.0, then use the commands above.
+reach 1.4.0, then run `sudo pizduk update`.
 
 ## Fresh installation
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/psewdon1m/pizduk/main/install.sh | sudo sh -s -- install
-pizduk version
+pizduk service version
 ```
 
 The installer uses HTTPS, verifies the package SHA-256 and installs through
-APT. Use `sudo pizduk update` for later releases. The installer accepts
-`repair` to reinstall the current package.
+APT. The package also installs the `pk` command, so `sudo pk serv update`
+works for later releases. The installer accepts `repair` to reinstall the
+current package.
 
 ## Release channel and overrides
 

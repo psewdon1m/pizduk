@@ -3,7 +3,7 @@ scenario:
   api_version: 1
   cli:
     module: doctor
-    usage: pizduk doctor
+    usage: pizduk emergency audit
   title: Run emergency server diagnostics
   risk:
     default: read

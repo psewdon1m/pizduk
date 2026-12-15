@@ -1,6 +1,6 @@
 # Exterminatus
 
-`pizduk exterminatus` is a dangerous decommission cleanup scenario.
+`pizduk emergency exterminatus` is a dangerous decommission cleanup scenario.
 
 The command must work from an immutable plan built from:
 

@@ -25,6 +25,10 @@ The process reads one JSON request from stdin and writes one JSON response to st
 
 Only registered `action` values are accepted. Arbitrary shell commands are not part of the protocol.
 
+CLI grouping and aliases preserve existing action IDs. Send `meta.help` to
+discover each action's canonical `cli_path` and `cli_aliases`. Send
+`meta.status` for local Pizduk status and the release-channel check.
+
 ## Success
 
 ```json

@@ -54,6 +54,10 @@ func TestProductionScenariosExposeValidatedTestPlans(t *testing.T) {
 		{"firewall.enable", nil},
 		{"firewall.disable", nil},
 		{"firewall.close", map[string]interface{}{"port": 8080, "protocol": "tcp"}},
+		{"firewall.fail2ban.on", nil},
+		{"firewall.fail2ban.off", nil},
+		{"firewall.fail2ban.reload", nil},
+		{"firewall.fail2ban.unban", map[string]interface{}{"ip": "192.0.2.15"}},
 		{"docker.install", nil},
 		{"docker.uninstall", nil},
 		{"docker.up", map[string]interface{}{"path": "."}},
@@ -491,7 +495,18 @@ case "$name" in
   systemctl)
     service=""
     for argument in "$@"; do service=$argument; done
+    if [ "$service" = fail2ban.service ]; then
+      service=fail2ban
+      printf '%s\n' "$*" >>"$state/fail2ban-systemctl-calls"
+    fi
     case "$1" in
+      show)
+        active=inactive
+        boot=disabled
+        if [ -f "$state/service-$service-active" ]; then active=active; fi
+        if [ -f "$state/service-$service-enabled" ]; then boot=enabled; fi
+        printf 'LoadState=loaded\nActiveState=%s\nUnitFileState=%s\n' "$active" "$boot"
+        ;;
       is-active)
         if [ -f "$state/service-$service-active" ]; then exit 0; fi
         exit 1
@@ -503,8 +518,15 @@ case "$name" in
         exit 1
         ;;
       enable)
+        : >"$state/service-$service-enabled"
         case " $* " in
           *" --now "*) : >"$state/service-$service-active" ;;
+        esac
+        ;;
+      disable)
+        rm -f "$state/service-$service-enabled"
+        case " $* " in
+          *" --now "*) rm -f "$state/service-$service-active" ;;
         esac
         ;;
       *) exit 0 ;;
@@ -635,6 +657,10 @@ case "$name" in
     printf '%s\n' "$*" >>"$state/fail2ban-client-calls"
     case "$*" in
       "--version") printf 'Fail2Ban vtest\n' ;;
+      "status")
+        test -f "$state/service-fail2ban-active" || exit 1
+        printf 'Status\nNumber of jail: 2\nJail list: sshd, nginx-http-auth\n'
+        ;;
 	  "status sshd")
 		failures=${FAKE_FAIL2BAN_STATUS_FAILURES:-0}
 		attempt=$(cat "$state/fail2ban-status-attempt" 2>/dev/null || printf '0')
@@ -646,7 +672,38 @@ case "$name" in
 		fi
 		printf 'Status for the jail: sshd\n'
 		;;
-      "-t") printf 'OK: configuration test is successful\n' ;;
+      "-t")
+        if [ -f "$state/fail2ban-invalid" ]; then
+          printf 'Invalid Fail2ban configuration\n' >&2
+          exit 1
+        fi
+        printf 'OK: configuration test is successful\n'
+        ;;
+      "reload")
+        test -f "$state/service-fail2ban-active" || exit 1
+        if [ -f "$state/fail2ban-fail-reload-once" ]; then
+          rm "$state/fail2ban-fail-reload-once"
+          exit 1
+        fi
+        ;;
+      "ping") test -f "$state/service-fail2ban-active" || exit 1 ;;
+      "get sshd banip"|"get nginx-http-auth banip")
+        test -f "$state/service-fail2ban-active" || exit 1
+        bans="$state/banlist-$2"
+        if [ -f "$bans" ]; then tr '\n' ' ' <"$bans"; fi
+        printf '\n'
+        ;;
+      "set sshd unbanip "*|"set nginx-http-auth unbanip "*)
+        test -f "$state/service-fail2ban-active" || exit 1
+        bans="$state/banlist-$2"
+        if [ -f "$bans" ] && grep -Fxq -- "$4" "$bans"; then
+          grep -Fxv -- "$4" "$bans" >"$bans.tmp"
+          mv "$bans.tmp" "$bans"
+          printf '1\n'
+        else
+          printf '0\n'
+        fi
+        ;;
     esac
     ;;
   nginx)

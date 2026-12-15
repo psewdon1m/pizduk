@@ -66,7 +66,7 @@ func nginxConfigEdit(ctx core.Context, req core.Request, inputs map[string]inter
 	}
 	editor := terminalEditor()
 	if editor == "" {
-		return nginxConfigEditFailure("EDITOR_NOT_FOUND", "No terminal editor is available. Run sudo pizduk editor micro.", "edit", core.ExitPrecheckFailed)
+		return nginxConfigEditFailure("EDITOR_NOT_FOUND", "No terminal editor is available. Run sudo pizduk customization editor micro.", "edit", core.ExitPrecheckFailed)
 	}
 
 	path := filepath.Join(directory, selected)

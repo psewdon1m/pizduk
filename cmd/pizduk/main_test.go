@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -170,9 +171,69 @@ func TestCLIHelpShowsAliasesAndAcceptsAliasPaths(t *testing.T) {
 	}
 
 	var command bytes.Buffer
-	printCommandHelp(&command, registry, []string{"fw", "status"})
-	if text := command.String(); !strings.Contains(text, "Usage: pizduk firewall status") || !strings.Contains(text, "Aliases: pizduk fw status") {
+	printCommandHelp(&command, registry, []string{"fw", "status"}, false)
+	if text := command.String(); !strings.Contains(text, "Usage: pizduk firewall status") ||
+		!strings.Contains(text, "Aliases: pizduk fw status") || !strings.Contains(text, "Risk: low") {
 		t.Fatalf("command help did not resolve the alias: %q", text)
+	}
+}
+
+func TestCLIHelpAlignsAndColorsItsColumns(t *testing.T) {
+	registry := core.NewRegistry()
+	cases := []struct {
+		command, title, label, color string
+		risk                         core.Risk
+	}{
+		{"docker status", "Show Docker status", "low", ansiGood, core.RiskRead},
+		{"docker install", "Install Docker", "mid", ansiBlue, core.RiskChange},
+		{"system reboot", "Reboot the server", "high", ansiBad, core.RiskDangerous},
+	}
+	for _, row := range cases {
+		registry.Add(core.Scenario{
+			ID: row.command, CLIPath: strings.Fields(row.command), Risk: row.risk, Title: row.title,
+			CLIAliases: [][]string{{"legacy", "an-extra-long-command-alias"}, {"legacy", "short"}},
+		})
+	}
+	var plain, colored bytes.Buffer
+	printHelp(&plain, registry)
+	printHelpWithColor(&colored, registry, true)
+
+	stripANSI := regexp.MustCompile(`\x1b\[[0-9;]*m`)
+	if stripped := stripANSI.ReplaceAllString(colored.String(), ""); stripped != plain.String() {
+		t.Fatalf("terminal styling changed the layout: %q", stripped)
+	}
+	riskCol, descriptionCol := -1, -1
+	for _, line := range strings.Split(plain.String(), "\n") {
+		if strings.HasPrefix(line, "  Commands") {
+			riskCol, descriptionCol = strings.Index(line, "Risk"), strings.Index(line, "Description")
+		} else if strings.Contains(line, "pizduk legacy ") && len(line) >= riskCol {
+			t.Fatalf("alias exceeds the command column: %q", line)
+		}
+	}
+	if riskCol < 0 || descriptionCol <= riskCol {
+		t.Fatalf("missing column headers: %q", plain.String())
+	}
+	for _, row := range cases {
+		aligned := false
+		for _, line := range strings.Split(plain.String(), "\n") {
+			if strings.HasPrefix(line, "    "+row.command+" ") {
+				aligned = strings.Index(line, row.label) == riskCol && strings.Index(line, row.title) == descriptionCol
+				break
+			}
+		}
+		if !aligned {
+			t.Errorf("misaligned row for %q: %q", row.command, plain.String())
+		}
+		groupIndex := 0
+		if strings.HasPrefix(row.command, "system ") {
+			groupIndex = 1
+		}
+		commandColor := rainbowGroupColor(groupIndex, 2)
+		want := fmt.Sprintf("%s%-*s%s  %s%-4s%s  %s\n",
+			commandColor, riskCol-6, row.command, ansiNeutral, row.color, row.label, ansiNeutral, row.title)
+		if !strings.Contains(colored.String(), want) {
+			t.Errorf("%q does not use independent command and risk colors", row.command)
+		}
 	}
 }
 

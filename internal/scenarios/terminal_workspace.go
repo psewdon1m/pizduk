@@ -27,14 +27,15 @@ func addTerminalWorkspace(r *core.Registry) {
 		{"prompt", "kali", "Enable the two-line Kali-style Bash prompt", true},
 		{"prompt", "reset", "Restore the previous Bash prompt", false},
 	} {
-		path := []string{command.feature, command.verb}
+		legacyPath := command.feature + " " + command.verb
+		path := []string{"customization", command.feature, command.verb}
 		steps := []core.StepSpec{
 			{ID: "plan", Name: "Resolve accounts and validate settings"},
 			{ID: "apply", Name: "Back up and apply terminal configuration"},
 			{ID: "verify", Name: "Verify the resulting configuration"},
 		}
-		r.Add(core.Scenario{
-			ID: strings.Join(path, "."), APIVersion: 1, CLIPath: path,
+		addCLI(r, core.Scenario{
+			ID: command.feature + "." + command.verb, APIVersion: 1, CLIPath: path,
 			Usage: "pizduk " + strings.Join(path, " ") + " [--user <name> | --root] [--test]",
 			Title: command.title, Risk: core.RiskChange, Steps: steps,
 			Inputs: []core.InputSpec{{Name: "user", Type: core.InputString}, {Name: "root_only", Type: core.InputBoolean}},
@@ -49,7 +50,7 @@ func addTerminalWorkspace(r *core.Registry) {
 				}
 				return configureTerminalWorkspace(ctx, command.feature, command.enable, name, rootOnly)
 			},
-		})
+		}, legacyPath)
 	}
 }
 

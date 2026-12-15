@@ -23,6 +23,7 @@ func NewRegistry(version string, protocolVersion string, buildID string) *core.R
 	addTerminalWorkspace(r)
 	addIP(r)
 	addFirewall(r)
+	addFail2ban(r)
 	addDocker(r)
 	addGeo(r)
 	addXray(r)
@@ -34,21 +35,21 @@ func NewRegistry(version string, protocolVersion string, buildID string) *core.R
 }
 
 func addIP(r *core.Registry) {
-	r.Add(core.Scenario{
+	addCLI(r, core.Scenario{
 		ID:          "ip.status",
 		APIVersion:  1,
-		CLIPath:     []string{"ip", "status"},
-		Usage:       "pizduk ip status",
+		CLIPath:     []string{"xray", "ip", "status"},
+		Usage:       "pizduk xray ip status",
 		Title:       "Show public IP through the local Xray proxy",
 		Description: "Queries ipinfo.io strictly through http://127.0.0.1:18080 and reports the proxy egress location.",
 		Risk:        core.RiskRead,
 		ReadOnly:    true,
 		Handler:     ipStatus,
-	})
+	}, "ip status")
 }
 
 func addNginx(r *core.Registry) {
-	r.Add(hostScenario("nginx.install", []string{"nginx", "install"}, "pizduk nginx install", "Install the shared host Nginx", core.RiskChange, []core.StepSpec{
+	addCLI(r, hostScenario("nginx.install", []string{"nginx", "install"}, "pizduk nginx install", "Install the shared host Nginx", core.RiskChange, []core.StepSpec{
 		{ID: "packages", Name: "Install Nginx"},
 		{ID: "default_site", Name: "Prepare the distribution default site"},
 		{ID: "cloudflare", Name: "Configure trusted Cloudflare proxy addresses"},
@@ -56,7 +57,7 @@ func addNginx(r *core.Registry) {
 		{ID: "service", Name: "Enable Nginx without starting it"},
 		{ID: "verify", Name: "Verify the Nginx binary"},
 	}, nginxInstall))
-	r.Add(core.Scenario{
+	addCLI(r, core.Scenario{
 		ID: "nginx.status", APIVersion: 1, CLIPath: []string{"nginx", "status"},
 		Usage: "pizduk nginx status", Title: "Show shared host Nginx status",
 		Risk: core.RiskRead, ReadOnly: true,
@@ -66,22 +67,22 @@ func addNginx(r *core.Registry) {
 		core.InputSpec{Name: "config", Position: 1, Type: core.InputString})
 	configScenario.Description = "Lists regular files in /etc/nginx/sites-available, lets the operator choose one when needed and opens it in the system editor."
 	configScenario.Interactive = true
-	r.Add(configScenario)
-	r.Add(hostScenario("nginx.start", []string{"nginx", "start"}, "pizduk nginx start", "Validate and start the shared host Nginx", core.RiskChange, []core.StepSpec{
+	addCLI(r, configScenario)
+	addCLI(r, hostScenario("nginx.start", []string{"nginx", "on"}, "pizduk nginx on", "Validate and start the shared host Nginx", core.RiskChange, []core.StepSpec{
 		{ID: "config_test", Name: "Validate the complete Nginx configuration"},
 		{ID: "service", Name: "Enable and start Nginx"},
 		{ID: "verify", Name: "Verify the active service"},
-	}, nginxStart))
-	r.Add(hostScenario("nginx.reload", []string{"nginx", "reload"}, "pizduk nginx reload", "Validate and reload the shared host Nginx", core.RiskChange, []core.StepSpec{
+	}, nginxStart), "nginx start")
+	addCLI(r, hostScenario("nginx.reload", []string{"nginx", "reload"}, "pizduk nginx reload", "Validate and reload the shared host Nginx", core.RiskChange, []core.StepSpec{
 		{ID: "config_test", Name: "Validate the complete Nginx configuration"},
 		{ID: "reload", Name: "Reload Nginx without dropping active connections"},
 		{ID: "verify", Name: "Verify the active service"},
 	}, nginxReload))
-	r.Add(hostScenario("nginx.stop", []string{"nginx", "stop"}, "pizduk nginx stop", "Stop the shared host Nginx", core.RiskDangerous, []core.StepSpec{
+	addCLI(r, hostScenario("nginx.stop", []string{"nginx", "off"}, "pizduk nginx off", "Stop the shared host Nginx", core.RiskDangerous, []core.StepSpec{
 		{ID: "service", Name: "Stop Nginx"},
 		{ID: "verify", Name: "Verify the stopped service"},
-	}, nginxStop))
-	r.Add(hostScenario("nginx.uninstall", []string{"nginx", "uninstall"}, "pizduk nginx uninstall", "Uninstall Nginx and remove its service files", core.RiskDangerous, []core.StepSpec{
+	}, nginxStop), "nginx stop")
+	addCLI(r, hostScenario("nginx.uninstall", []string{"nginx", "uninstall"}, "pizduk nginx uninstall", "Uninstall Nginx and remove its service files", core.RiskDangerous, []core.StepSpec{
 		{ID: "stop", Name: "Stop and disable Nginx"},
 		{ID: "packages", Name: "Purge Nginx packages"},
 		{ID: "files", Name: "Remove Nginx configuration, cache and logs"},
@@ -90,24 +91,21 @@ func addNginx(r *core.Registry) {
 }
 
 func addReleaseManagement(r *core.Registry) {
-	addManagedReleaseScenario(r, "meta.update", []string{"update"}, "pizduk update", "Update Pizduk to the latest release", core.ProductName, "update", core.RiskChange)
-}
-
-func addManagedReleaseScenario(r *core.Registry, id string, cli []string, usage, title, product, action string, risk core.Risk) {
+	const title = "Update Pizduk to the latest release"
 	steps := []core.StepSpec{
 		{ID: "manifest", Name: "Fetch release manifest"},
 		{ID: "verify", Name: "Verify installer checksum"},
 		{ID: "install", Name: title},
 	}
-	r.Add(core.Scenario{
-		ID: id, APIVersion: 1, CLIPath: cli, Usage: usage, Title: title,
+	addCLI(r, core.Scenario{
+		ID: "meta.update", APIVersion: 1, CLIPath: []string{"service", "update"}, Usage: "pizduk service update", Title: title,
 		Description: "Uses the configured HTTPS release manifest and verifies SHA-256 before execution.",
-		Risk:        risk, ReadOnly: false, Steps: steps,
+		Risk:        core.RiskChange, ReadOnly: false, Steps: steps,
 		Handler: func(ctx core.Context, req core.Request, inputs map[string]interface{}) core.Result {
 			if req.Test {
-				return planned(title, steps, map[string]interface{}{"manifest_url": releases.ManifestURL(product)})
+				return planned(title, steps, map[string]interface{}{"manifest_url": releases.ManifestURL(core.ProductName)})
 			}
-			manifest, output, err := releases.NewManager().Execute(ctx, product, action)
+			manifest, output, err := releases.NewManager().Execute(ctx, core.ProductName, "update")
 			if err != nil {
 				details := err.Error()
 				if output = strings.TrimSpace(output); output != "" {
@@ -118,31 +116,33 @@ func addManagedReleaseScenario(r *core.Registry, id string, cli []string, usage,
 				}
 				return core.Result{Status: core.StatusFailed, Message: title + " failed", Error: &core.ErrorInfo{Code: "RELEASE_OPERATION_FAILED", Message: details}, ExitCode: core.ExitVerificationFailed}
 			}
-			return success(title+" completed", true, map[string]interface{}{"product": product, "version": manifest.Version, "installer_output": output})
+			return success(title+" completed", true, map[string]interface{}{"product": core.ProductName, "version": manifest.Version, "installer_output": output})
 		},
-	})
+	}, "update")
 }
 
 func addMeta(r *core.Registry, version string, protocolVersion string, buildID string) {
-	r.Add(core.Scenario{
+	addCLI(r, core.Scenario{
 		ID:         "meta.help",
 		APIVersion: 1,
-		Usage:      "pizduk help [command]",
+		CLIPath:    []string{"service", "help"},
+		Usage:      "pizduk service help [command]",
 		Title:      "Show Pizduk help",
 		Risk:       core.RiskRead,
 		ReadOnly:   true,
 		Handler: func(ctx core.Context, req core.Request, inputs map[string]interface{}) core.Result {
 			commands := make([]map[string]interface{}, 0)
 			for _, scenario := range r.All() {
-				if scenario.ID == "meta.help" || len(scenario.CLIPath) == 0 {
+				if len(scenario.CLIPath) == 0 {
 					continue
 				}
-				group, _, _ := strings.Cut(scenario.ID, ".")
+				group := scenario.CLIPath[0]
 				command := map[string]interface{}{
 					"action":      scenario.ID,
 					"title":       scenario.Title,
 					"description": scenario.Description,
 					"group":       strings.ToUpper(group[:1]) + group[1:],
+					"cli_path":    scenario.CLIPath,
 					"risk":        scenario.Risk,
 					"inputs":      scenario.Inputs,
 					"available":   true,
@@ -158,12 +158,18 @@ func addMeta(r *core.Registry, version string, protocolVersion string, buildID s
 				"protocol_version": protocolVersion,
 			})
 		},
+	}, "help", "--help", "-h")
+	addCLI(r, core.Scenario{
+		ID: "meta.status", APIVersion: 1, CLIPath: []string{"service", "status"},
+		Usage: "pizduk service status", Title: "Show Pizduk status and available updates",
+		Description: "Reports the current build, runtime directories and the latest version in the configured release channel.",
+		Risk:        core.RiskRead, ReadOnly: true, Handler: serviceStatus,
 	})
-	r.Add(core.Scenario{
+	addCLI(r, core.Scenario{
 		ID:         "meta.version",
 		APIVersion: 1,
-		CLIPath:    []string{"version"},
-		Usage:      "pizduk version",
+		CLIPath:    []string{"service", "version"},
+		Usage:      "pizduk service version",
 		Title:      "Show Pizduk version",
 		Risk:       core.RiskRead,
 		ReadOnly:   true,
@@ -175,12 +181,12 @@ func addMeta(r *core.Registry, version string, protocolVersion string, buildID s
 				"build":            buildID,
 			})
 		},
-	})
-	r.Add(core.Scenario{
+	}, "version")
+	addCLI(r, core.Scenario{
 		ID:         "meta.history",
 		APIVersion: 1,
-		CLIPath:    []string{"history"},
-		Usage:      "pizduk history",
+		CLIPath:    []string{"service", "history"},
+		Usage:      "pizduk service history",
 		Title:      "Show recent operation history",
 		Risk:       core.RiskRead,
 		ReadOnly:   true,
@@ -188,15 +194,15 @@ func addMeta(r *core.Registry, version string, protocolVersion string, buildID s
 			entries, _ := core.ReadHistory(ctx.Env, 10)
 			return success("Recent operations", false, map[string]interface{}{"entries": entries})
 		},
-	})
+	}, "history")
 }
 
 func addSystem(r *core.Registry) {
-	r.Add(core.Scenario{
+	addCLI(r, core.Scenario{
 		ID:         "system.init",
 		APIVersion: 1,
-		CLIPath:    []string{"init"},
-		Usage:      "pizduk init",
+		CLIPath:    []string{"service", "init"},
+		Usage:      "pizduk service init",
 		Title:      "Initialize Pizduk runtime directories",
 		Risk:       core.RiskChange,
 		Steps: []core.StepSpec{
@@ -216,12 +222,12 @@ func addSystem(r *core.Registry) {
 				"config_dir": ctx.Env.ConfigDir,
 			})
 		},
-	})
-	r.Add(core.Scenario{
+	}, "init")
+	addCLI(r, core.Scenario{
 		ID:         "system.info",
 		APIVersion: 1,
-		CLIPath:    []string{"info"},
-		Usage:      "pizduk info",
+		CLIPath:    []string{"system", "status"},
+		Usage:      "pizduk system status",
 		Title:      "Show system information",
 		Risk:       core.RiskRead,
 		ReadOnly:   true,
@@ -229,12 +235,12 @@ func addSystem(r *core.Registry) {
 			data := adapters.HostSummary(ctx)
 			return success("System information collected", false, data)
 		},
-	})
-	r.Add(core.Scenario{
+	}, "info")
+	addCLI(r, core.Scenario{
 		ID:         "system.doctor",
 		APIVersion: 1,
-		CLIPath:    []string{"doctor"},
-		Usage:      "pizduk doctor",
+		CLIPath:    []string{"emergency", "audit"},
+		Usage:      "pizduk emergency audit",
 		Title:      "Run emergency server diagnostics",
 		Risk:       core.RiskRead,
 		ReadOnly:   true,
@@ -264,10 +270,10 @@ func addSystem(r *core.Registry) {
 			addCheck("dns", dnsErr == nil, "resolve acme-v02.api.letsencrypt.org: "+errorText(dnsErr))
 			data["status"] = status
 			data["checks"] = checks
-			return success("Doctor finished with status "+status, false, data)
+			return success("Audit finished with status "+status, false, data)
 		},
-	})
-	makeReadyScenario := hostScenario("system.make_ready", []string{"make_it_ready"}, "pizduk make_it_ready", "Prepare base Ubuntu server packages", core.RiskChange, []core.StepSpec{
+	}, "doctor")
+	makeReadyScenario := hostScenario("system.make_ready", []string{"system", "make_it_ready"}, "pizduk system make_it_ready", "Prepare base Ubuntu server packages", core.RiskChange, []core.StepSpec{
 		{ID: "check_os", Name: "Check supported Ubuntu release"},
 		{ID: "apt_update", Name: "Update package index"},
 		{ID: "apt_upgrade", Name: "Upgrade packages"},
@@ -279,29 +285,28 @@ func addSystem(r *core.Registry) {
 		{ID: "start_fail2ban", Name: "Enable and start Fail2ban"},
 		{ID: "verify_fail2ban", Name: "Verify the SSH jail"},
 	}, makeReady)
-	makeReadyScenario.CLIAliases = [][]string{{"mir"}}
-	r.Add(makeReadyScenario)
-	r.Add(hostScenario("system.reboot", []string{"reboot"}, "pizduk reboot", "Reboot the server", core.RiskDangerous, []core.StepSpec{
+	addCLI(r, makeReadyScenario, "system mir", "sys mir", "make_it_ready", "mir")
+	addCLI(r, hostScenario("system.reboot", []string{"system", "reboot"}, "pizduk system reboot", "Reboot the server", core.RiskDangerous, []core.StepSpec{
 		{ID: "sync", Name: "Flush filesystem buffers"},
 		{ID: "reboot", Name: "Request system reboot"},
-	}, rebootHost))
-	r.Add(hostScenario("system.shutdown", []string{"shutdown"}, "pizduk shutdown", "Enter reversible network lockdown mode", core.RiskDangerous, []core.StepSpec{
+	}, rebootHost), "reboot")
+	addCLI(r, hostScenario("system.shutdown", []string{"emergency", "shutdown"}, "pizduk emergency shutdown", "Enter reversible network lockdown mode", core.RiskDangerous, []core.StepSpec{
 		{ID: "bundle", Name: "Create recovery bundle"},
 		{ID: "ports", Name: "Preserve SSH access"},
 		{ID: "services", Name: "Stop application services"},
 		{ID: "firewall", Name: "Reduce exposed network surface"},
-	}, shutdownHost))
-	r.Add(hostScenario("system.recovery", []string{"recovery"}, "pizduk recovery", "Restore previous network and service state", core.RiskChange, []core.StepSpec{
+	}, shutdownHost), "shutdown")
+	addCLI(r, hostScenario("system.recovery", []string{"emergency", "recovery"}, "pizduk emergency recovery", "Restore previous network and service state", core.RiskChange, []core.StepSpec{
 		{ID: "load_bundle", Name: "Load recovery bundle"},
 		{ID: "restore_firewall", Name: "Restore firewall rules"},
 		{ID: "restore_services", Name: "Restore services and containers"},
-	}, recoverHost))
-	r.Add(hostScenario("system.exterminatus", []string{"exterminatus"}, "pizduk exterminatus", "Perform maximum best-effort decommission cleanup", core.RiskDangerous, []core.StepSpec{
+	}, recoverHost), "recovery")
+	addCLI(r, hostScenario("system.exterminatus", []string{"emergency", "exterminatus"}, "pizduk emergency exterminatus", "Perform maximum best-effort decommission cleanup", core.RiskDangerous, []core.StepSpec{
 		{ID: "inventory", Name: "Build immutable inventory"},
 		{ID: "plan", Name: "Confirm cleanup scope"},
 		{ID: "cleanup", Name: "Delete managed resources"},
 		{ID: "lockdown", Name: "Enter final lockdown"},
-	}, exterminatusHost))
+	}, exterminatusHost), "exterminatus")
 }
 
 func errorText(err error) string {
@@ -314,7 +319,7 @@ func errorText(err error) string {
 func addFirewall(r *core.Registry) {
 	portInput := core.InputSpec{Name: "port", Position: 1, Type: core.InputInteger, Minimum: 1, Maximum: 65535, Required: true, Prompt: "Which port should be opened?"}
 	protocolInput := core.InputSpec{Name: "protocol", Position: 2, Type: core.InputChoice, Values: []string{"tcp", "udp"}, Default: "tcp"}
-	addWithCLIGroupAlias(r, core.Scenario{
+	addCLI(r, core.Scenario{
 		ID:         "firewall.status",
 		APIVersion: 1,
 		CLIPath:    []string{"firewall", "status"},
@@ -329,18 +334,18 @@ func addFirewall(r *core.Registry) {
 			run := adapters.Run(ctx, "ufw", "status", "verbose")
 			return success("Firewall status collected", false, map[string]interface{}{"installed": true, "ufw": run.Stdout, "stderr": run.Stderr})
 		},
-	}, "firewall", "fw")
-	addWithCLIGroupAlias(r, hostScenario("firewall.enable", []string{"firewall", "on"}, "pizduk firewall on", "Enable UFW while preserving SSH access", core.RiskChange, []core.StepSpec{
+	})
+	addCLI(r, hostScenario("firewall.enable", []string{"firewall", "on"}, "pizduk firewall on", "Enable UFW while preserving SSH access", core.RiskChange, []core.StepSpec{
 		{ID: "check_ufw", Name: "Check UFW installation"},
 		{ID: "allow_ssh", Name: "Allow SSH ports"},
 		{ID: "enable", Name: "Enable UFW"},
 		{ID: "verify", Name: "Verify firewall status"},
-	}, firewallEnable), "firewall", "fw")
-	addWithCLIGroupAlias(r, hostScenario("firewall.disable", []string{"firewall", "off"}, "pizduk firewall off", "Disable UFW", core.RiskDangerous, []core.StepSpec{
+	}, firewallEnable))
+	addCLI(r, hostScenario("firewall.disable", []string{"firewall", "off"}, "pizduk firewall off", "Disable UFW", core.RiskDangerous, []core.StepSpec{
 		{ID: "disable", Name: "Disable UFW"},
 		{ID: "verify", Name: "Verify firewall status"},
-	}, firewallDisable), "firewall", "fw")
-	addWithCLIGroupAlias(r, core.Scenario{
+	}, firewallDisable))
+	addCLI(r, core.Scenario{
 		ID:          "firewall.open",
 		APIVersion:  1,
 		CLIPath:     []string{"firewall", "open"},
@@ -355,22 +360,22 @@ func addFirewall(r *core.Registry) {
 			{ID: "verify_rule", Name: "Verify firewall rule"},
 		},
 		Handler: firewallOpen,
-	}, "firewall", "fw")
-	addWithCLIGroupAlias(r, hostScenario("firewall.close", []string{"firewall", "close"}, "pizduk firewall close [port] [protocol]", "Close firewall port", core.RiskDangerous, []core.StepSpec{
+	})
+	addCLI(r, hostScenario("firewall.close", []string{"firewall", "close"}, "pizduk firewall close [port] [protocol]", "Close firewall port", core.RiskDangerous, []core.StepSpec{
 		{ID: "inspect_rule", Name: "Check existing rule"},
 		{ID: "delete_rule", Name: "Delete firewall rule"},
 		{ID: "verify_rule", Name: "Verify firewall rule"},
-	}, firewallClose, portInput, protocolInput), "firewall", "fw")
+	}, firewallClose, portInput, protocolInput))
 }
 
 func addDocker(r *core.Registry) {
-	r.Add(hostScenario("docker.install", []string{"docker", "install"}, "pizduk docker install", "Install Docker Engine from official repository", core.RiskChange, nil, dockerInstall))
-	r.Add(hostScenario("docker.uninstall", []string{"docker", "uninstall"}, "pizduk docker uninstall", "Uninstall Docker packages and repository", core.RiskDangerous, nil, dockerUninstall))
-	r.Add(core.Scenario{
+	addCLI(r, hostScenario("docker.install", []string{"docker", "install"}, "pizduk docker install", "Install Docker Engine from official repository", core.RiskChange, nil, dockerInstall))
+	addCLI(r, hostScenario("docker.uninstall", []string{"docker", "uninstall"}, "pizduk docker uninstall", "Uninstall Docker packages and repository", core.RiskDangerous, nil, dockerUninstall))
+	addCLI(r, core.Scenario{
 		ID:         "docker.info",
 		APIVersion: 1,
-		CLIPath:    []string{"docker", "info"},
-		Usage:      "pizduk docker info",
+		CLIPath:    []string{"docker", "status"},
+		Usage:      "pizduk docker status",
 		Title:      "Show Docker information",
 		Risk:       core.RiskRead,
 		ReadOnly:   true,
@@ -381,29 +386,29 @@ func addDocker(r *core.Registry) {
 			run := adapters.Run(ctx, "docker", "info")
 			return success("Docker information collected", false, map[string]interface{}{"installed": true, "docker": run.Stdout, "stderr": run.Stderr})
 		},
-	})
-	r.Add(hostScenario("docker.logs", []string{"docker", "logs"}, "pizduk docker logs [lines]", "Show Docker container logs", core.RiskRead, nil, dockerLogs, core.InputSpec{Name: "lines", Position: 1, Type: core.InputInteger, Minimum: 1, Maximum: 10000, Default: 500}))
-	r.Add(hostScenario("docker.clean", []string{"docker", "clean"}, "pizduk docker clean", "Remove Docker containers, images, volumes and build cache", core.RiskDangerous, nil, dockerClean))
-	r.Add(hostScenario("docker.up", []string{"docker", "up"}, "pizduk docker up [path]", "Start Docker Compose project or stopped containers", core.RiskChange, nil, dockerUp, core.InputSpec{Name: "path", Position: 1, Type: core.InputPath, Default: "."}))
-	r.Add(hostScenario("docker.down", []string{"docker", "down"}, "pizduk docker down [path]", "Stop Docker Compose project or running containers", core.RiskDangerous, nil, dockerDown, core.InputSpec{Name: "path", Position: 1, Type: core.InputPath, Default: "."}))
+	}, "docker info")
+	addCLI(r, hostScenario("docker.logs", []string{"docker", "logs"}, "pizduk docker logs [lines]", "Show Docker container logs", core.RiskRead, nil, dockerLogs, core.InputSpec{Name: "lines", Position: 1, Type: core.InputInteger, Minimum: 1, Maximum: 10000, Default: 500}))
+	addCLI(r, hostScenario("docker.clean", []string{"docker", "clean"}, "pizduk docker clean", "Remove Docker containers, images, volumes and build cache", core.RiskDangerous, nil, dockerClean))
+	addCLI(r, hostScenario("docker.up", []string{"docker", "up"}, "pizduk docker up [path]", "Start Docker Compose project or stopped containers", core.RiskChange, nil, dockerUp, core.InputSpec{Name: "path", Position: 1, Type: core.InputPath, Default: "."}))
+	addCLI(r, hostScenario("docker.down", []string{"docker", "down"}, "pizduk docker down [path]", "Stop Docker Compose project or running containers", core.RiskDangerous, nil, dockerDown, core.InputSpec{Name: "path", Position: 1, Type: core.InputPath, Default: "."}))
 }
 
 func addGeo(r *core.Registry) {
 	containerInput := core.InputSpec{Name: "container", Position: 1, Type: core.InputString, Required: true, Prompt: "Enter the Docker container name:"}
-	scenario := hostScenario("geo.get", []string{"geo", "get"}, "pizduk geo get [container]", "Update Xray geodata in a Docker container", core.RiskChange, geoDataSteps, geoGet, containerInput)
+	scenario := hostScenario("geo.get", []string{"xray", "get_geo"}, "pizduk xray get_geo [container]", "Update Xray geodata in a Docker container", core.RiskChange, geoDataSteps, geoGet, containerInput)
 	scenario.Description = "Downloads the current runetfreedom geosite.dat and geoip.dat release, verifies SHA-256, backs up the installed files and safely restarts the selected container."
-	r.Add(scenario)
+	addCLI(r, scenario, "geo get")
 }
 
 func addXray(r *core.Registry) {
-	r.Add(hostScenario("xray.install", []string{"xray", "install"}, "pizduk xray install", "Install Xray for transparent proxying", core.RiskChange, []core.StepSpec{
+	addCLI(r, hostScenario("xray.install", []string{"xray", "install"}, "pizduk xray install", "Install Xray for transparent proxying", core.RiskChange, []core.StepSpec{
 		{ID: "precheck", Name: "Verify the supported system"},
 		{ID: "dependencies", Name: "Install nftables and routing dependencies"},
 		{ID: "download", Name: "Download and verify the official Xray release"},
 		{ID: "service", Name: "Install the hardened Xray and routing services"},
 		{ID: "verify", Name: "Verify the Xray installation"},
 	}, xrayInstall))
-	r.Add(core.Scenario{
+	addCLI(r, core.Scenario{
 		ID: "xray.status", APIVersion: 1, CLIPath: []string{"xray", "status"},
 		Usage: "pizduk xray status", Title: "Show Xray proxy and fail-closed routing status",
 		Risk: core.RiskRead, ReadOnly: true, Handler: xrayStatus,
@@ -411,20 +416,20 @@ func addXray(r *core.Registry) {
 	configScenario := hostScenario("xray.config", []string{"xray", "config"}, "pizduk xray config", "Edit and validate VLESS profiles", core.RiskChange, xrayConfigEditSteps, xrayConfigEdit)
 	configScenario.Description = "Opens /etc/pizduk/xray/profiles.vless in the system editor. Enter one VLESS URL per line. Invalid edits are rolled back."
 	configScenario.Interactive = true
-	r.Add(configScenario)
-	r.Add(hostScenario("xray.on", []string{"xray", "on"}, "pizduk xray on [profile]", "Enable fail-closed transparent proxying for the host and Docker", core.RiskChange, []core.StepSpec{
+	addCLI(r, configScenario)
+	addCLI(r, hostScenario("xray.on", []string{"xray", "on"}, "pizduk xray on [profile]", "Enable fail-closed transparent proxying for the host and Docker", core.RiskChange, []core.StepSpec{
 		{ID: "profiles", Name: "Load and select a VLESS profile"},
 		{ID: "config", Name: "Generate and validate the Xray configuration"},
 		{ID: "routing", Name: "Enable persistent fail-closed TPROXY routing"},
 		{ID: "service", Name: "Start Xray"},
 		{ID: "verify", Name: "Verify the proxy egress IP"},
 	}, xrayOn, core.InputSpec{Name: "profile", Position: 1, Type: core.InputString}))
-	r.Add(hostScenario("xray.off", []string{"xray", "off"}, "pizduk xray off", "Disable transparent proxying and restore direct connectivity", core.RiskDangerous, []core.StepSpec{
+	addCLI(r, hostScenario("xray.off", []string{"xray", "off"}, "pizduk xray off", "Disable transparent proxying and restore direct connectivity", core.RiskDangerous, []core.StepSpec{
 		{ID: "service", Name: "Stop and disable Xray"},
 		{ID: "routing", Name: "Remove Pizduk TPROXY routing"},
 		{ID: "verify", Name: "Verify direct connectivity is restored"},
 	}, xrayOff))
-	r.Add(hostScenario("xray.uninstall", []string{"xray", "uninstall"}, "pizduk xray uninstall", "Uninstall Xray and remove all Pizduk Xray files", core.RiskDangerous, []core.StepSpec{
+	addCLI(r, hostScenario("xray.uninstall", []string{"xray", "uninstall"}, "pizduk xray uninstall", "Uninstall Xray and remove all Pizduk Xray files", core.RiskDangerous, []core.StepSpec{
 		{ID: "off", Name: "Disable Xray and transparent routing"},
 		{ID: "services", Name: "Remove Xray systemd services"},
 		{ID: "files", Name: "Remove Xray binaries, profiles and state"},
@@ -435,34 +440,34 @@ func addXray(r *core.Registry) {
 func addUsers(r *core.Registry) {
 	username := core.InputSpec{Name: "username", Position: 1, Type: core.InputString, Required: true, Prompt: "Which username should be used?"}
 	password := core.InputSpec{Name: "password", Position: 2, Type: core.InputSecret, Required: true, Secret: true, Prompt: "Enter the password securely"}
-	r.Add(hostScenario("user.add", []string{"user", "add"}, "pizduk user add [username]", "Create a local user", core.RiskChange, nil, userAdd, username, password, core.InputSpec{Name: "sudo", Position: 3, Type: core.InputBoolean, Default: false}))
-	r.Add(hostScenario("user.delete", []string{"user", "delete"}, "pizduk user delete [username]", "Delete a local user", core.RiskDangerous, nil, userDelete, username, core.InputSpec{Name: "remove_home", Position: 2, Type: core.InputBoolean, Default: false}))
-	r.Add(hostScenario("user.password_change", []string{"password_change"}, "pizduk password_change [username]", "Change a local user password", core.RiskChange, nil, userPasswordChange, username, password))
+	addCLI(r, hostScenario("user.add", []string{"users", "add"}, "pizduk users add [username]", "Create a local user", core.RiskChange, nil, userAdd, username, password, core.InputSpec{Name: "sudo", Position: 3, Type: core.InputBoolean, Default: false}), "user add")
+	addCLI(r, hostScenario("user.delete", []string{"users", "delete"}, "pizduk users delete [username]", "Delete a local user", core.RiskDangerous, nil, userDelete, username, core.InputSpec{Name: "remove_home", Position: 2, Type: core.InputBoolean, Default: false}), "user delete")
+	addCLI(r, hostScenario("user.password_change", []string{"users", "password_change"}, "pizduk users password_change [username]", "Change a local user password", core.RiskChange, nil, userPasswordChange, username, password), "password_change")
 }
 
 func addCerts(r *core.Registry) {
-	r.Add(core.Scenario{
+	addCLI(r, core.Scenario{
 		ID:          "cert.status",
 		APIVersion:  1,
-		CLIPath:     []string{"cert", "status"},
-		Usage:       "pizduk cert status",
+		CLIPath:     []string{"certification", "status"},
+		Usage:       "pizduk certification status",
 		Title:       "List installed Let's Encrypt certificates",
 		Description: "Lists certificates from /etc/letsencrypt/live with their issuance time and fullchain/private-key paths.",
 		Risk:        core.RiskRead,
 		ReadOnly:    true,
 		Handler:     certificateStatus,
 	})
-	r.Add(core.Scenario{
-		ID: "cert.new", APIVersion: 1, CLIPath: []string{"cert", "new"},
-		Usage: "pizduk cert new [domain]", Title: "Issue a certificate with Certbot standalone",
+	addCLI(r, core.Scenario{
+		ID: "cert.new", APIVersion: 1, CLIPath: []string{"certification", "new"},
+		Usage: "pizduk certification new [domain]", Title: "Issue a certificate with Certbot standalone",
 		Risk: core.RiskChange, ReadOnly: false,
 		Inputs:  []core.InputSpec{{Name: "domain", Position: 1, Type: core.InputString, Required: true, Prompt: "Enter a domain name:"}},
 		Steps:   certificateIssueSteps(),
 		Handler: certificateNew,
 	})
-	r.Add(core.Scenario{
-		ID: "cert.copy", APIVersion: 1, CLIPath: []string{"cert", "cp"},
-		Usage: "pizduk cert cp [certificate-name] [destination]", Title: "Copy certificate files to a destination",
+	addCLI(r, core.Scenario{
+		ID: "cert.copy", APIVersion: 1, CLIPath: []string{"certification", "cp"},
+		Usage: "pizduk certification cp [certificate-name] [destination]", Title: "Copy certificate files to a destination",
 		Risk: core.RiskChange, ReadOnly: false,
 		Inputs: []core.InputSpec{
 			{Name: "certificate", Position: 1, Type: core.InputString, Required: true},
@@ -471,7 +476,7 @@ func addCerts(r *core.Registry) {
 		Steps:   []core.StepSpec{{ID: "precheck", Name: "Validate certificate source"}, {ID: "copy", Name: "Copy certificate files"}, {ID: "verify", Name: "Verify copied files"}},
 		Handler: certificateCopy,
 	})
-	r.Add(hostScenario("cert.delete", []string{"cert", "delete"}, "pizduk cert delete [certificate-name]", "Delete Certbot-managed certificates", core.RiskDangerous, nil, certificateDelete, core.InputSpec{Name: "certificate", Position: 1, Type: core.InputString, Required: true}))
+	addCLI(r, hostScenario("cert.delete", []string{"certification", "delete"}, "pizduk certification delete [certificate-name]", "Delete Certbot-managed certificates", core.RiskDangerous, nil, certificateDelete, core.InputSpec{Name: "certificate", Position: 1, Type: core.InputString, Required: true}))
 }
 
 var certificateName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$`)
@@ -492,7 +497,7 @@ func certificateNew(ctx core.Context, req core.Request, inputs map[string]interf
 		return success("Certificate already exists", false, map[string]interface{}{"certificate": domain})
 	}
 	if adapters.CommandExists("nginx") && runSystemctl(ctx, "is-active", "--quiet", "nginx").ExitCode == 0 {
-		return core.Result{Status: core.StatusFailed, Error: &core.ErrorInfo{Code: "NGINX_ACTIVE", Message: "Standalone certificate issuance requires port 80; run pizduk nginx stop first"}, Steps: failedSteps(steps, "precheck"), ExitCode: core.ExitPrecheckFailed}
+		return core.Result{Status: core.StatusFailed, Error: &core.ErrorInfo{Code: "NGINX_ACTIVE", Message: "Standalone certificate issuance requires port 80; run pizduk nginx off first"}, Steps: failedSteps(steps, "precheck"), ExitCode: core.ExitPrecheckFailed}
 	}
 	if code, err := acmeConnectivityCheck(ctx, domain); err != nil {
 		return core.Result{Status: core.StatusFailed, Error: &core.ErrorInfo{Code: code, Message: err.Error()}, Steps: failedSteps(steps, "connectivity"), ExitCode: core.ExitPrecheckFailed}
@@ -624,10 +629,24 @@ func hostScenario(id string, cli []string, usage string, title string, risk core
 	}
 }
 
-func addWithCLIGroupAlias(r *core.Registry, scenario core.Scenario, group string, alias string) {
-	if len(scenario.CLIPath) > 0 && strings.EqualFold(scenario.CLIPath[0], group) {
-		aliasPath := append([]string{alias}, scenario.CLIPath[1:]...)
-		scenario.CLIAliases = append(scenario.CLIAliases, aliasPath)
+var cliGroupAliases = map[string][]string{
+	"service":       {"serv"},
+	"system":        {"sys"},
+	"certification": {"cert"},
+	"firewall":      {"fw"},
+	"docker":        {"dck"},
+	"customization": {"cust"},
+	"emergency":     {"emrg"},
+	"users":         {"usr"},
+	"nginx":         {"ngnx", "ngnix"},
+}
+
+func addCLI(r *core.Registry, scenario core.Scenario, aliases ...string) {
+	for _, alias := range cliGroupAliases[scenario.CLIPath[0]] {
+		scenario.CLIAliases = append(scenario.CLIAliases, append([]string{alias}, scenario.CLIPath[1:]...))
+	}
+	for _, alias := range aliases {
+		scenario.CLIAliases = append(scenario.CLIAliases, strings.Fields(alias))
 	}
 	r.Add(scenario)
 }

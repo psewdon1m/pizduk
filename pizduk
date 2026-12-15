@@ -3,6 +3,10 @@ set -eu
 
 ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
+case "${1:-}" in
+  service|serv) shift ;;
+esac
+
 case "${1:-help}" in
   init)
     if [ ! -f "$ROOT_DIR/install.sh" ] || [ ! -f "$ROOT_DIR/go.mod" ]; then
@@ -11,8 +15,8 @@ case "${1:-help}" in
     fi
     exec sh "$ROOT_DIR/install.sh" install
     ;;
-  version)
-    echo "Pizduk 1.6.0"
+  version|--version)
+    echo "Pizduk 1.7.0"
     echo "Protocol version: 1"
     echo "Platform: bootstrap"
     echo "Build: source"
@@ -20,10 +24,10 @@ case "${1:-help}" in
   help|--help|-h)
     echo "Pizduk repository bootstrap"
     echo
-    echo "Usage: ./pizduk init|version|help"
+    echo "Usage: ./pizduk service <init|version|help>"
     ;;
   *)
-    echo "Bootstrap supports only: init, version, help" >&2
+    echo "Bootstrap supports only service init, service version, and service help" >&2
     exit 2
     ;;
 esac
