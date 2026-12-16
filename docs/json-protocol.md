@@ -1,12 +1,9 @@
 # JSON Protocol
 
-Machine mode is started with:
+Start machine mode with `pk machine` or `pizduk machine`.
 
-```bash
-pizduk machine
-```
-
-The process reads one JSON request from stdin and writes one JSON response to stdout.
+The process reads one JSON request from stdin and writes one JSON response to
+stdout. CLI aliases resolve to the same action IDs.
 
 ## Request
 
@@ -29,7 +26,20 @@ CLI grouping and aliases preserve existing action IDs. Send `meta.help` to
 discover each action's canonical `cli_path` and `cli_aliases`. Send
 `meta.status` for local Pizduk status and the release-channel check.
 
-## Success
+The CLI help labels `low`, `mid` and `high` correspond to `read`, `change`
+and `dangerous` in machine metadata.
+
+Fail2ban registers `firewall.fail2ban.status`, `firewall.fail2ban.on`,
+`firewall.fail2ban.off`, `firewall.fail2ban.banlist`,
+`firewall.fail2ban.reload` and `firewall.fail2ban.unban`. The `banlist`
+and `unban` actions accept an optional `jail`, which defaults to `sshd`.
+`unban` also requires `ip`, a single IPv4 or IPv6 address.
+[Fail2ban command reference](commands.md#fail2ban)
+
+## Successful test plan
+
+A successful dry run of a change returns `status: "success"` with process
+exit code `12`. The response for the example request includes these fields.
 
 ```json
 {

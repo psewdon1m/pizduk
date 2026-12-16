@@ -25,7 +25,7 @@ import (
 )
 
 var (
-	version         = "1.7.0"
+	version         = "1.8.0"
 	protocolVersion = "1"
 	buildID         = "source"
 )
@@ -80,6 +80,14 @@ func main() {
 			return waitForNameMigration(ctx, env)
 		})
 		os.Exit(code)
+	}
+
+	if args[0] == "tui" {
+		if len(args) != 1 {
+			fmt.Fprintln(os.Stderr, "Usage: pizduk tui [--test]")
+			os.Exit(core.ExitInvalidCommand)
+		}
+		os.Exit(runTUI(registry, env, testMode))
 	}
 
 	match, positional, ok := registry.MatchCLI(args)
@@ -526,6 +534,7 @@ func printHelpWithColor(w io.Writer, registry *core.Registry, color bool) {
 	fmt.Fprintln(w, "Usage:")
 	fmt.Fprintln(w, "  pizduk <group> <command> [arguments] [--test]")
 	fmt.Fprintln(w, "  pk <group> <command> [arguments] [--test]")
+	fmt.Fprintln(w, "  pizduk tui [--test]")
 	fmt.Fprintln(w, "  pizduk machine")
 	fmt.Fprintln(w)
 	const riskWidth = 4

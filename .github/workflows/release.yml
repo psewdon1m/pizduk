@@ -34,6 +34,7 @@ jobs:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
           sh -n install.sh
+          sh -n scripts/package-copyright.sh
           ./pizduk service version | grep -Fx "Pizduk $RELEASE_VERSION"
           go test ./...
           go vet ./...
@@ -75,6 +76,21 @@ jobs:
               --mount "type=bind,source=$PWD/tests/fail2ban-smoke.sh,target=/smoke.sh,readonly" \
               "ubuntu:$ubuntu" sh /smoke.sh /candidate.deb
           done
+      - name: Verify the installed TUI in a terminal
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          docker run --rm \
+            --mount "type=bind,source=$PWD/release-artifacts/pizduk_${RELEASE_VERSION}_amd64.deb,target=/candidate.deb,readonly" \
+            --mount "type=bind,source=$PWD/tests/tui-smoke.py,target=/smoke.py,readonly" \
+            ubuntu:24.04 sh -ec '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get -qq update
+              apt-get -qq install -y --no-install-recommends python3
+              dpkg -i /candidate.deb
+              test -s /usr/share/doc/pizduk/copyright
+              python3 /smoke.py
+            '
       - uses: actions/attest-build-provenance@v3
         with:
           subject-path: "release-artifacts/*"

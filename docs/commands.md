@@ -18,6 +18,19 @@ Results use `#62FF8C` for success, `#F83D3D` for failure and white for neutral
 output. ANSI colors are omitted when output is redirected, when `TERM=dumb`
 or when `NO_COLOR` is set. Machine-mode JSON is plain text.
 
+## Terminal menu
+
+Open the menu with `pk tui` or `pizduk tui`. Choose a command group and then
+a command. Use ↑ and ↓ to move or scroll, Enter to select, and Esc to go
+back. Esc at the group menu exits.
+
+The menu prompts for command inputs and masks secrets. High-risk actions
+use the same confirmation plan as the CLI. It shows the current execution
+stage and elapsed time, followed by a scrollable result. Commands that edit
+files open the configured editor and return to the menu when it closes.
+Launch with `sudo pk tui` for operations that require root or with
+`pk tui --test` to preview supported changes.
+
 ## Service (`serv`)
 
 - `pizduk service status`

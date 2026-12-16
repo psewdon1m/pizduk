@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 1.8.0 - 2026-12-16
+
+- Add the `pk tui` and `pizduk tui` terminal menu for all ten command groups.
+  Use arrow keys to move, Enter to select and Esc to go back.
+- Show the current execution stage, elapsed time and scrollable results.
+  Support input prompts, masked secrets, high-risk confirmation, dry runs and
+  interactive editors in the TUI.
+- Refresh the README, documentation index and installation, release, JSON and
+  terminal customization guides.
+- Build from source with Go 1.24.2 or newer.
+
 ## 1.7.0 - 2026-12-15
 
 - Group CLI commands under ten prefixes with short aliases, retain the previous

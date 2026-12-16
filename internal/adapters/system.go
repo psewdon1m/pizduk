@@ -8,10 +8,13 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
 	"time"
+
+	"pizduk/internal/core"
 )
 
 type CommandResult struct {
@@ -109,6 +112,12 @@ func RunWithInputTimeout(ctx context.Context, input string, timeout time.Duratio
 	return run(ctx, input, nil, timeout, name, args...)
 }
 
+type interactiveRunnerKey struct{}
+
+func WithInteractiveRunner(ctx context.Context, run func(*exec.Cmd) error) context.Context {
+	return context.WithValue(ctx, interactiveRunnerKey{}, run)
+}
+
 // RunInteractive attaches a command directly to Pizduk's terminal. It is
 // intended for full-screen tools such as editors, where captured output and a
 // progress renderer would corrupt the terminal session.
@@ -117,7 +126,13 @@ func RunInteractive(ctx context.Context, name string, args ...string) CommandRes
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
-	err := cmd.Run()
+	core.ReportProgress(ctx, core.Progress{Stage: "Open " + filepath.Base(name)})
+	var err error
+	if run, _ := ctx.Value(interactiveRunnerKey{}).(func(*exec.Cmd) error); run != nil {
+		err = run(cmd)
+	} else {
+		err = cmd.Run()
+	}
 	code := 0
 	message := ""
 	if err != nil {
@@ -138,6 +153,7 @@ func RunInteractive(ctx context.Context, name string, args ...string) CommandRes
 }
 
 func run(parent context.Context, input string, extraEnv map[string]string, timeout time.Duration, name string, args ...string) CommandResult {
+	core.ReportProgress(parent, core.Progress{Stage: commandStage(name, args)})
 	ctx := parent
 	cancel := func() {}
 	if timeout > 0 {
@@ -203,6 +219,34 @@ func run(parent context.Context, input string, extraEnv map[string]string, timeo
 		ExitCode: code,
 		TimedOut: timedOut,
 	}
+}
+
+func commandStage(name string, args []string) string {
+	switch filepath.Base(name) {
+	case "apt-get":
+		for _, arg := range args {
+			switch arg {
+			case "update":
+				return "Refresh APT package lists"
+			case "upgrade":
+				return "Upgrade installed packages"
+			case "install":
+				return "Install packages"
+			case "purge", "remove", "autoremove":
+				return "Remove packages"
+			}
+		}
+	case "systemctl":
+		if len(args) != 0 {
+			switch args[0] {
+			case "start", "stop", "restart", "reload", "enable", "disable":
+				return "Manage service · " + args[0]
+			case "show", "status", "is-active", "is-enabled":
+				return "Check service state"
+			}
+		}
+	}
+	return "Run " + filepath.Base(name)
 }
 
 func CommandExists(name string) bool {

@@ -13,7 +13,7 @@ Integration and e2e tests should be added with Ubuntu 22.04, 24.04 and 26.04 run
 The release workflow runs `final-migration-smoke.sh` in disposable Ubuntu
 22.04, 24.04 and 26.04 containers against the exact built artifacts. The smoke
 test checks fresh installation, the package replacement from published 1.4.0,
-ordinary upgrades from published 1.5.0 and 1.6.0, lock handoff, preserved history and
+ordinary upgrades from published 1.5.0, 1.6.0 and 1.7.0, lock handoff, preserved history and
 recovery state, JSON, update and repair. It exercises the installed `pk`
 command, grouped help and the release-channel check against a local manifest.
 The Go suite also exercises the Xray name handoff and rollback with simulated
@@ -33,6 +33,10 @@ against the real Fail2ban daemon on each supported Ubuntu version. It checks
 the SSH profile, IPv4 and IPv6 ban handling, reload and approval for stopping
 the service. The container uses a no-op ban action and a systemctl adapter.
 
+Before publication, `tui-smoke.py` exercises the installed package through a
+pseudoterminal on Ubuntu 24.04. It verifies navigation, execution stages,
+editor handoff, high-risk cancellation and dry runs.
+
 After publication, `public-release-smoke.sh` verifies a clean installation and
-an update from the public 1.6.0 package through the published discovery channel.
+an update from the public 1.7.0 package through the published discovery channel.
 

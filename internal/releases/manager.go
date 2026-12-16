@@ -75,6 +75,7 @@ func (m Manager) Latest(ctx context.Context) (Manifest, error) {
 }
 
 func (m Manager) latest(ctx context.Context, manifestURL string) (Manifest, error) {
+	core.ReportProgress(ctx, core.Progress{Stage: "Fetch release manifest"})
 	manifest, err := m.loadManifest(ctx, manifestURL)
 	if err != nil {
 		return Manifest{}, err
@@ -94,11 +95,13 @@ func (m Manager) Execute(ctx context.Context, product, action string) (Manifest,
 	if err != nil {
 		return Manifest{}, "", err
 	}
+	core.ReportProgress(ctx, core.Progress{Stage: "Download and verify installer"})
 	installerPath, cleanup, err := m.downloadVerified(ctx, manifestURL, manifest.Installer)
 	if err != nil {
 		return Manifest{}, "", err
 	}
 	defer cleanup()
+	core.ReportProgress(ctx, core.Progress{Stage: "Install release"})
 	output, err := runInstaller(ctx, installerPath, action)
 	return manifest, output, err
 }

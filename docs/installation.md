@@ -3,17 +3,27 @@
 Pizduk runs locally and independently of Kernel and Agent Node. The prebuilt
 Debian package supports Ubuntu 22.04, 24.04 and 26.04 on amd64.
 
-## Update an existing installation
+## Fresh installation
 
 ```bash
-sudo pizduk service update
-sudo pizduk service version
+curl -fsSL https://raw.githubusercontent.com/psewdon1m/pizduk/main/install.sh | sudo sh -s -- install
+pk serv version
 ```
 
-The installer verifies the release and upgrades the installed package.
-The [terminal customization commands](commands.md#customization-cust) apply
-their settings when invoked. Use `sudo pizduk update` when upgrading from a
-version with the previous CLI layout.
+The installer selects the release over HTTPS, checks the package's SHA-256
+and installs it through APT. The package installs both `pizduk` and `pk`.
+
+## Upgrade an existing installation
+
+| Installed version | Update command |
+| --- | --- |
+| Pizduk 1.4.0 through 1.6.0 | `sudo pizduk update` |
+| Pizduk 1.7.0 and later | `sudo pk serv update` |
+
+Use `pk serv status` to check for an available release. After updating, run
+`pk serv version` to verify the installed build. For a server migrating from
+the 1.4.0 bridge, run the version check with `sudo` so it can wait for
+system-wide migration to complete.
 
 ### Upgrading from the 1.4.0 bridge
 
@@ -41,23 +51,22 @@ A subsequent Pizduk invocation retries an interrupted migration.
 For hosts still on 1.3.3, use the preserved `sindri update` channel once to
 reach 1.4.0, then run `sudo pizduk update`.
 
-## Fresh installation
+## Initialize or repair
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/psewdon1m/pizduk/main/install.sh | sudo sh -s -- install
-pizduk service version
-```
+In a source checkout, `./pizduk service init` runs the bootstrap installer.
+After installation, `sudo pk serv init` creates or verifies the runtime
+directories. The installer accepts `repair` to reinstall the current package.
 
-The installer uses HTTPS, verifies the package SHA-256 and installs through
-APT. The package also installs the `pk` command, so `sudo pk serv update`
-works for later releases. The installer accepts `repair` to reinstall the
-current package.
+To configure Micro or Bash after installation, use the terminal commands.
+[Terminal customization](commands.md#customization-cust)
 
 ## Release channel and overrides
 
 The updater reads `pizduk-current/pizduk-release-manifest.json` from
 `psewdon1m/pizduk`. The application reads these settings from the process
-environment.
+environment. By default, root uses `/etc/pizduk`, `/var/lib/pizduk` and
+`/var/log/pizduk`. An unprivileged invocation uses `.pizduk/etc`,
+`.pizduk/lib` and `.pizduk/log` under its working directory.
 
 | Setting | Purpose |
 | --- | --- |

@@ -179,7 +179,8 @@ sh "$bootstrap" repair
 assert_cli
 for baseline in \
   '1.5.0:79a10c6d474f1a61adedefa6957e27ea0f78d3a6b2c4190a5c89b43eee1e4074' \
-  '1.6.0:79c778c8dc4ab7f2c2ff8ef045b152c0a115284ddb7f57aaf11dcb8ef506ff03'; do
+  '1.6.0:79c778c8dc4ab7f2c2ff8ef045b152c0a115284ddb7f57aaf11dcb8ef506ff03' \
+  '1.7.0:bbd7185ef4263edeb63e286653b7400d1f4b9218705179e9eebc93104e7da451'; do
   baseline_version=${baseline%%:*}
   baseline_sha=${baseline#*:}
   if ! dpkg --compare-versions "$version" gt "$baseline_version"; then

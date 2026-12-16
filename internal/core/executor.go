@@ -41,6 +41,7 @@ func Execute(parent context.Context, registry *Registry, env Environment, req Re
 		})
 	}
 
+	ReportProgress(parent, Progress{Stage: "Validate inputs", Completed: 1, Total: 5})
 	inputs, missing, err := ValidateInputs(scenario, req.Inputs)
 	if err != nil {
 		return finish(start, Result{
@@ -104,6 +105,7 @@ func Execute(parent context.Context, registry *Registry, env Environment, req Re
 		defer approvalCleanup()
 	}
 
+	ReportProgress(parent, Progress{Stage: "Prepare operation", Completed: 2, Total: 5})
 	_ = EnsureRuntimeDirs(env)
 	runLog := NewRunLog(env, req.RequestID, scenario.ID)
 	ctx := Context{Context: parent, Env: env, Log: runLog}
@@ -128,7 +130,9 @@ func Execute(parent context.Context, registry *Registry, env Environment, req Re
 		defer unlock()
 	}
 
+	ReportProgress(parent, Progress{Stage: scenario.Title, Completed: 3, Total: 5})
 	result := scenario.Handler(ctx, req, inputs)
+	ReportProgress(parent, Progress{Stage: "Record result", Completed: 4, Total: 5})
 	result.ProtocolVersion = env.ProtocolVersion
 	result.RequestID = req.RequestID
 	result.Action = scenario.ID

@@ -1,6 +1,6 @@
 APP := pizduk
 PACKAGE := pizduk
-VERSION ?= 1.7.0
+VERSION ?= 1.8.0
 BUILD_ID ?= local
 GO ?= go
 DIST := dist
@@ -38,6 +38,7 @@ deb: build
 	cp install.sh $(DIST)/debroot/usr/lib/pizduk/install.sh
 	cp docs/nginx.md $(DIST)/debroot/usr/share/doc/pizduk/nginx.md
 	cp docs/examples/exocortex.conf $(DIST)/debroot/usr/share/doc/pizduk/examples/exocortex.conf
+	sh scripts/package-copyright.sh "$(GO)" $(DIST)/debroot/usr/share/doc/pizduk/copyright
 	chmod 0644 $(DIST)/debroot/usr/share/doc/pizduk/nginx.md
 	chmod 0644 $(DIST)/debroot/usr/share/doc/pizduk/examples/exocortex.conf
 	chmod 0755 $(DIST)/debroot/usr/lib/pizduk/install.sh
