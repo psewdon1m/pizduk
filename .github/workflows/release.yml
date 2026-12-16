@@ -40,6 +40,17 @@ jobs:
           go vet ./...
           export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
           bash scripts/build-release.sh "$RELEASE_VERSION"
+      - name: Prepare Ubuntu test images with HTTPS APT sources
+        shell: bash
+        run: |
+          context="$(mktemp -d)"
+          trap 'rm -rf "$context"' EXIT
+          cp /etc/ssl/certs/ca-certificates.crt "$context/"
+          for ubuntu in 22.04 24.04 26.04; do
+            docker build --file tests/release-ubuntu.Dockerfile \
+              --build-arg "UBUNTU_VERSION=$ubuntu" \
+              --tag "pizduk-release-ubuntu:$ubuntu" "$context"
+          done
       - name: Qualify the exact Ubuntu package
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
@@ -49,7 +60,7 @@ jobs:
               --mount "type=bind,source=$PWD/release-artifacts,target=/candidate,readonly" \
               --mount "type=bind,source=$PWD/install.sh,target=/bootstrap.sh,readonly" \
               --mount "type=bind,source=$PWD/tests/final-migration-smoke.sh,target=/smoke.sh,readonly" \
-              "ubuntu:$ubuntu" sh /smoke.sh /candidate "$RELEASE_VERSION" /bootstrap.sh "$GITHUB_REPOSITORY"
+              "pizduk-release-ubuntu:$ubuntu" sh /smoke.sh /candidate "$RELEASE_VERSION" /bootstrap.sh "$GITHUB_REPOSITORY"
           done
       - name: Verify terminal workspace on Ubuntu
         env:
@@ -60,12 +71,12 @@ jobs:
             docker run --rm \
               --mount "type=bind,source=$PWD/release-artifacts/pizduk_${RELEASE_VERSION}_amd64.deb,target=/candidate.deb,readonly" \
               --mount "type=bind,source=$PWD/tests/terminal-workspace-smoke.sh,target=/smoke.sh,readonly" \
-              "ubuntu:$ubuntu" sh /smoke.sh /candidate.deb
+              "pizduk-release-ubuntu:$ubuntu" sh /smoke.sh /candidate.deb
           done
           docker run --rm \
             --mount "type=bind,source=$PWD/release-artifacts/pizduk_${RELEASE_VERSION}_amd64.deb,target=/candidate.deb,readonly" \
             --mount "type=bind,source=$PWD/tests/terminal-workspace-smoke.sh,target=/smoke.sh,readonly" \
-            ubuntu:24.04 sh /smoke.sh /candidate.deb --without-universe
+            pizduk-release-ubuntu:24.04 sh /smoke.sh /candidate.deb --without-universe
       - name: Verify Fail2ban on Ubuntu
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
@@ -74,7 +85,7 @@ jobs:
             docker run --rm \
               --mount "type=bind,source=$PWD/release-artifacts/pizduk_${RELEASE_VERSION}_amd64.deb,target=/candidate.deb,readonly" \
               --mount "type=bind,source=$PWD/tests/fail2ban-smoke.sh,target=/smoke.sh,readonly" \
-              "ubuntu:$ubuntu" sh /smoke.sh /candidate.deb
+              "pizduk-release-ubuntu:$ubuntu" sh /smoke.sh /candidate.deb
           done
       - name: Verify the installed TUI in a terminal
         env:
@@ -83,7 +94,7 @@ jobs:
           docker run --rm \
             --mount "type=bind,source=$PWD/release-artifacts/pizduk_${RELEASE_VERSION}_amd64.deb,target=/candidate.deb,readonly" \
             --mount "type=bind,source=$PWD/tests/tui-smoke.py,target=/smoke.py,readonly" \
-            ubuntu:24.04 sh -ec '
+            pizduk-release-ubuntu:24.04 sh -ec '
               export DEBIAN_FRONTEND=noninteractive
               apt-get -qq update
               apt-get -qq install -y --no-install-recommends python3
@@ -151,7 +162,7 @@ jobs:
         run: |
           docker run --rm \
             --mount "type=bind,source=$PWD/tests/public-release-smoke.sh,target=/smoke.sh,readonly" \
-            ubuntu:24.04 sh /smoke.sh "$RELEASE_VERSION" update
+            pizduk-release-ubuntu:24.04 sh /smoke.sh "$RELEASE_VERSION" update
           docker run --rm \
             --mount "type=bind,source=$PWD/tests/public-release-smoke.sh,target=/smoke.sh,readonly" \
-            ubuntu:22.04 sh /smoke.sh "$RELEASE_VERSION" install
+            pizduk-release-ubuntu:22.04 sh /smoke.sh "$RELEASE_VERSION" install

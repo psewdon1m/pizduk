@@ -10,6 +10,10 @@ go test ./...
 
 Integration and e2e tests should be added with Ubuntu 22.04, 24.04 and 26.04 runners or containers.
 
+The release workflow uses [Ubuntu test images](release-ubuntu.Dockerfile)
+configured for the official APT archives over HTTPS. The runner provides the
+CA bundle for the first APT operation in each minimal image.
+
 The release workflow runs `final-migration-smoke.sh` in disposable Ubuntu
 22.04, 24.04 and 26.04 containers against the exact built artifacts. The smoke
 test checks fresh installation, the package replacement from published 1.4.0,

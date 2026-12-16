@@ -25,7 +25,7 @@ import (
 )
 
 var (
-	version         = "1.8.0"
+	version         = "1.8.1"
 	protocolVersion = "1"
 	buildID         = "source"
 )

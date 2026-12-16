@@ -1,5 +1,5 @@
 Package: pizduk
-Version: 1.8.0
+Version: 1.8.1
 Conflicts: sindri (<< 1.5.0)
 Replaces: sindri (<< 1.5.0)
 Depends: util-linux

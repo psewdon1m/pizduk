@@ -1,6 +1,6 @@
 APP := pizduk
 PACKAGE := pizduk
-VERSION ?= 1.8.0
+VERSION ?= 1.8.1
 BUILD_ID ?= local
 GO ?= go
 DIST := dist
