@@ -12,7 +12,9 @@ Integration and e2e tests should be added with Ubuntu 22.04, 24.04 and 26.04 run
 
 The release workflow uses [Ubuntu test images](release-ubuntu.Dockerfile)
 configured for the official APT archives over HTTPS. The runner provides the
-CA bundle for the first APT operation in each minimal image.
+CA bundle for the first APT operation in each minimal image. The Ubuntu 24.04
+image uses the previous UTC day's archive snapshot to keep package indexes
+and downloads in sync. [Ubuntu Snapshot Service](https://snapshot.ubuntu.com/)
 
 The release workflow runs `final-migration-smoke.sh` in disposable Ubuntu
 22.04, 24.04 and 26.04 containers against the exact built artifacts. The smoke

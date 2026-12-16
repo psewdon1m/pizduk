@@ -47,8 +47,13 @@ jobs:
           trap 'rm -rf "$context"' EXIT
           cp /etc/ssl/certs/ca-certificates.crt "$context/"
           for ubuntu in 22.04 24.04 26.04; do
+            snapshot=''
+            if [[ "$ubuntu" == 24.04 ]]; then
+              snapshot="$(date -u -d yesterday +%Y%m%dT000000Z)"
+            fi
             docker build --file tests/release-ubuntu.Dockerfile \
               --build-arg "UBUNTU_VERSION=$ubuntu" \
+              --build-arg "UBUNTU_APT_SNAPSHOT=$snapshot" \
               --tag "pizduk-release-ubuntu:$ubuntu" "$context"
           done
       - name: Qualify the exact Ubuntu package

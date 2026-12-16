@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 1.8.1 - 2026-12-16
+## 1.8.2 - 2026-12-16
 
 - Add the `pk tui` and `pizduk tui` terminal menu for all ten command groups.
   Use arrow keys to move, Enter to select and Esc to go back.
