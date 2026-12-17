@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 1.8.3 - 2026-12-17
+## 1.8.4 - 2026-12-17
 
 - Add a top bar to `pk tui` with the current section, running version and
   hostname. Highlight the selected item in blue and use white for ordinary

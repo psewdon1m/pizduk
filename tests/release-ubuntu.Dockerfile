@@ -9,8 +9,11 @@ RUN set -eu; \
     archive=https://archive.ubuntu.com/ubuntu; \
     security=https://security.ubuntu.com/ubuntu; \
     if [ -n "$UBUNTU_APT_SNAPSHOT" ]; then \
-        archive="https://snapshot.ubuntu.com/ubuntu/$UBUNTU_APT_SNAPSHOT"; \
-        security="$archive"; \
+        snapshot="https://snapshot.ubuntu.com/ubuntu/$UBUNTU_APT_SNAPSHOT/"; \
+        archive="$snapshot $archive"; \
+        security="$snapshot $security"; \
+        printf '%s\n' 'Package: *' 'Pin: origin "snapshot.ubuntu.com"' 'Pin-Priority: 990' \
+            > /etc/apt/preferences.d/60-pizduk-snapshot; \
     fi; \
     for source in /etc/apt/sources.list /etc/apt/sources.list.d/*.sources; do \
         if [ -f "$source" ]; then \
