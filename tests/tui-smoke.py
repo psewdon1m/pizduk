@@ -46,15 +46,16 @@ class Terminal:
         finally:
             os.close(self.fd)
 
-    def expect(self, text):
-        target = text.encode()
+    def expect(self, *texts):
+        targets = [text.encode() for text in texts]
         deadline = time.monotonic() + 10
-        while target not in self.output:
+        while any(target not in self.output for target in targets):
             if time.monotonic() >= deadline:
-                raise AssertionError(f"Missing {text!r} in {self.output[-4000:]!r}")
+                missing = [text for text, target in zip(texts, targets) if target not in self.output]
+                raise AssertionError(f"Missing {missing!r} in {self.output[-4000:]!r}")
             if select.select([self.fd], [], [], 0.15)[0]:
                 self.output += os.read(self.fd, 8192)
-        end = self.output.index(target) + len(target)
+        end = max(self.output.index(target) + len(target) for target in targets)
         seen, self.output = self.output[:end], self.output[end:]
         return seen
 
@@ -102,14 +103,24 @@ with tempfile.TemporaryDirectory(prefix="pizduk-tui-smoke-") as directory:
     assert not machine.stderr and json.loads(machine.stdout)["status"] == "success", machine
     print("Plain CLI and machine output verified.")
 
+    with Terminal(pk, ["tui"], dict(terminal_env, COLORTERM="truecolor")) as ui:
+        frame = ui.expect("Inspect, issue, copy and delete TLS certificates.")
+        for rgb in (b"97;175;239", b"255;255;255"):
+            assert rgb in frame or rgb.replace(b";", b":") in frame, frame
+        ui.key(ESC)
+        print("TUI white text and blue selection verified in a color terminal.")
+
     with Terminal(pk, ["tui"], env) as ui:
-        ui.expect("Command groups")
+        ui.expect("Pizduk / Command groups")
+        ui.expect("Inspect, issue, copy and delete TLS certificates.")
         ui.key(DOWN)
+        ui.expect("Set up or restore the Micro editor and the Kali-style Bash prompt.")
         ui.key(UP)
         ui.key(DOWN, 6)
         ui.key(ENTER)
         ui.expect("version")
         ui.key(DOWN, 5)
+        ui.expect("Show Pizduk version")
         ui.key(ENTER)
         ui.expect("Protocol version: 1")
         print("TUI Service → Version verified.")
@@ -120,15 +131,14 @@ with tempfile.TemporaryDirectory(prefix="pizduk-tui-smoke-") as directory:
         ui.expect("logs")
         ui.key(DOWN, 4)
         ui.key(ENTER)
-        ui.expect("Run docker")
-        ui.expect("Elapsed")
+        ui.expect("Run docker", "Elapsed")
         ui.expect("fixture docker info")
         print("TUI execution stage and result verified.")
 
         ui.key(ESC, 2)
         ui.key(DOWN, 3)
         ui.key(ENTER)
-        ui.expect("Edit an Nginx site configuration")
+        ui.expect("Lists regular files in /etc/nginx/sites-available")
         ui.key(ENTER)
         ui.expect("Config")
         ui.key(ENTER)
@@ -145,8 +155,8 @@ with tempfile.TemporaryDirectory(prefix="pizduk-tui-smoke-") as directory:
         ui.key(ESC, 2)
         ui.key(DOWN, 2)
         ui.key(ENTER)
-        ui.expect("Reboot the server")
         ui.key(DOWN)
+        ui.expect("Reboot the server")
         ui.key(ENTER)
         ui.expect("Type yes to continue")
         ui.key(ESC, 3)

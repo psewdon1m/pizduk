@@ -12,7 +12,20 @@ import (
 	"pizduk/internal/core"
 )
 
-const tuiAccent = "\x1b[38;2;110;215;225m"
+const tuiSelected = "\x1b[1m" + ansiBlue
+
+var tuiGroupDescriptions = map[string]string{
+	"certification": "Inspect, issue, copy and delete TLS certificates.",
+	"customization": "Set up or restore the Micro editor and the Kali-style Bash prompt.",
+	"docker":        "Install and manage Docker, and inspect containers and their logs.",
+	"emergency":     "Run diagnostics, shut down, recover or decommission the server.",
+	"firewall":      "Manage UFW rules and SSH protection with Fail2ban.",
+	"nginx":         "Manage Nginx and edit its site configurations.",
+	"service":       "Check Pizduk status and version, view the history and manage updates.",
+	"system":        "Inspect, prepare or reboot the server.",
+	"users":         "Add and remove user accounts or change their passwords.",
+	"xray":          "Manage Xray and check proxy status, GeoIP data and the public IP.",
+}
 
 func (m *tuiModel) View() tea.View {
 	view := tea.NewView(m.viewContent())
@@ -22,50 +35,100 @@ func (m *tuiModel) View() tea.View {
 
 func (m *tuiModel) viewContent() string {
 	if m.width < 20 || m.height < 9 {
-		return ansi.Truncate("Enlarge the terminal", max(1, m.width-1), "")
+		return m.white(ansi.Truncate("Enlarge the terminal", max(1, m.width-1), ""))
 	}
-	title := "Pizduk  " + m.env.Version
-	if m.test {
-		title += "  ·  Test mode"
+	width := m.width - 2
+	rule := m.paint(ansiBlue, strings.Repeat("─", width))
+	lines := append(m.viewTopbar(), rule, "")
+	details := m.menuDetails(width)
+	body, footer := m.viewBody(m.resultHeight() - len(details))
+	lines = append(lines, body...)
+	for len(lines) < m.height-2-len(details) {
+		lines = append(lines, "")
 	}
+	lines = append(lines, rule)
+	lines = append(lines, details...)
+	lines = append(lines, footer)
+	for i, line := range lines {
+		if line != "" {
+			lines[i] = " " + m.white(ansi.Truncate(line, width, "…"))
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+func (m *tuiModel) viewTopbar() []string {
 	breadcrumb := "Command groups"
 	if m.screen != tuiGroups {
 		group := m.groups[m.groupIndex]
-		breadcrumb = group.name
+		breadcrumb = strings.ToUpper(group.name)
 		if m.screen != tuiCommands {
-			breadcrumb += " / " + strings.Join(group.commands[m.commandIndex].CLIPath[1:], " ")
+			breadcrumb += m.paint(ansiBlue, " / ") + strings.Join(group.commands[m.commandIndex].CLIPath[1:], " ")
 		}
 	}
-	width := m.width - 2
-	lines := []string{
-		m.paint(tuiAccent, title), safeTUIText(breadcrumb), strings.Repeat("─", min(76, width)), "",
+	var status []string
+	if m.test {
+		status = append(status, "Test mode")
 	}
-	height := m.resultHeight()
-	body, footer := m.viewBody(height)
-	lines = append(lines, body...)
-	for len(lines) < m.height-2 {
-		lines = append(lines, "")
+	if m.env.Version != "" {
+		status = append(status, "v"+safeTUILine(m.env.Version))
 	}
-	lines = append(lines, "", footer)
-	for i, line := range lines {
-		lines[i] = " " + ansi.Truncate(line, width, "…")
+	if m.hostname != "" {
+		status = append(status, safeTUILine(m.hostname))
 	}
-	return strings.Join(lines, "\n")
+	return []string{"Pizduk" + m.paint(ansiBlue, " / ") + breadcrumb, strings.Join(status, m.paint(ansiBlue, "  │  "))}
+}
+
+func (m *tuiModel) menuDetails(width int) []string {
+	var description string
+	switch m.screen {
+	case tuiGroups:
+		if len(m.groups) > 0 {
+			description = tuiGroupDescriptions[m.groups[m.groupIndex].name]
+		}
+	case tuiCommands:
+		command := m.groups[m.groupIndex].commands[m.commandIndex]
+		description = command.Description
+		if description == "" {
+			description = command.Title
+		}
+	default:
+		return nil
+	}
+	rows := 2
+	if width < 48 {
+		rows = 3
+	}
+	rows = min(rows, max(1, m.height-8))
+	details := make([]string, rows)
+	wrapped := strings.Split(ansi.Wrap(safeTUILine(description), width, ""), "\n")
+	copy(details, wrapped)
+	if len(wrapped) > rows {
+		details[rows-1] = ansi.Truncate(details[rows-1]+"…", width, "…")
+	}
+	return details
 }
 
 func (m *tuiModel) viewBody(height int) ([]string, string) {
 	switch m.screen {
 	case tuiGroups:
-		return m.menu(len(m.groups), m.groupIndex, height, func(i int) string {
-			return m.groups[i].name
+		return m.menu(len(m.groups), m.groupIndex, height, func(i int) (string, string) {
+			return m.groups[i].name, ""
 		}), "↑ / ↓ Move   Enter Open   Esc Exit"
 	case tuiCommands:
 		commands := m.groups[m.groupIndex].commands
-		return m.menu(len(commands), m.commandIndex, height, func(i int) string {
+		nameWidth := 0
+		for _, command := range commands {
+			nameWidth = max(nameWidth, ansi.StringWidth(strings.Join(command.CLIPath[1:], " ")))
+		}
+		// Reserve two cells for the marker, two for the gap and four for risk.
+		nameWidth = min(nameWidth, m.width-10)
+		return m.menu(len(commands), m.commandIndex, height, func(i int) (string, string) {
 			item := commands[i]
+			name := ansi.Truncate(strings.Join(item.CLIPath[1:], " "), nameWidth, "…")
+			padding := strings.Repeat(" ", nameWidth-ansi.StringWidth(name)+2)
 			risk, color := cliRiskLabel(item.Risk)
-			return fmt.Sprintf("%-25s %s  %s", strings.Join(item.CLIPath[1:], " "),
-				m.paint(color, fmt.Sprintf("%-4s", risk)), item.Title)
+			return name, padding + m.paint(color, risk)
 		}), "↑ / ↓ Move   Enter Select   Esc Back"
 	case tuiInputs, tuiApproval:
 		return m.viewForm(height)
@@ -75,7 +138,7 @@ func (m *tuiModel) viewBody(height int) ([]string, string) {
 		elapsed := time.Since(m.started)
 		spin := []rune("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
 		frame := int(elapsed/(120*time.Millisecond)) % len(spin)
-		bar := m.paint(tuiAccent, strings.Repeat("━", done)) + strings.Repeat("─", blocks-done)
+		bar := m.paint(ansiBlue, strings.Repeat("━", done)+strings.Repeat("─", blocks-done))
 		return []string{bar, fmt.Sprintf("%c  %s", spin[frame], safeTUILine(m.progress.Stage)),
 			"Elapsed " + elapsed.Truncate(time.Second).String()}, "Running command"
 	case tuiResult:
@@ -86,14 +149,15 @@ func (m *tuiModel) viewBody(height int) ([]string, string) {
 	return nil, ""
 }
 
-func (m *tuiModel) menu(count, selected, height int, label func(int) string) []string {
+func (m *tuiModel) menu(count, selected, height int, label func(int) (name, suffix string)) []string {
 	start := max(0, min(selected-height/2, count-height))
 	lines := make([]string, 0, height)
 	for i := start; i < min(count, start+height); i++ {
+		name, suffix := label(i)
 		if i == selected {
-			lines = append(lines, m.paint(tuiAccent, "›")+" "+label(i))
+			lines = append(lines, m.paint(tuiSelected, "› "+name)+suffix)
 		} else {
-			lines = append(lines, "  "+label(i))
+			lines = append(lines, "  "+name+suffix)
 		}
 	}
 	return lines
@@ -118,8 +182,8 @@ func (m *tuiModel) viewForm(height int) ([]string, string) {
 	var lines []string
 	footer := "Enter Continue   Esc Back"
 	if len(m.choices) != 0 {
-		lines = append([]string{prompt}, m.menu(len(m.choices), m.choiceIndex, height-1, func(i int) string {
-			return safeTUILine(m.choices[i])
+		lines = append([]string{prompt}, m.menu(len(m.choices), m.choiceIndex, height-1, func(i int) (string, string) {
+			return safeTUILine(m.choices[i]), ""
 		})...)
 		return lines, "↑ / ↓ Move   " + footer
 	}
@@ -133,9 +197,9 @@ func (m *tuiModel) viewForm(height int) ([]string, string) {
 	if overflow := ansi.StringWidth(before) - max(4, width*2/3); overflow > 0 {
 		before = ansi.TruncateLeft(before, overflow, "…")
 	}
-	lines = append(lines, prompt, "› "+before+m.paint(tuiAccent, "▏")+after)
+	lines = append(lines, prompt, "› "+before+m.paint(ansiBlue, "▏")+after)
 	if m.inputError != "" && len(lines) < height {
-		lines = append(lines, m.paint(ansiBad, safeTUILine(m.inputError)))
+		lines = append(lines, safeTUILine(m.inputError))
 	}
 	if m.screen == tuiApproval && len(m.approvalPlan) > 0 && len(lines) < height {
 		room := height - len(lines)
@@ -164,7 +228,14 @@ func (m *tuiModel) paint(ansiColor, text string) string {
 	if !m.color {
 		return text
 	}
-	return ansiColor + text + ansiReset
+	return ansiColor + text + ansiReset + ansiNeutral
+}
+
+func (m *tuiModel) white(line string) string {
+	if !m.color {
+		return line
+	}
+	return ansiNeutral + line + ansiReset
 }
 
 func safeTUIText(text string) string {

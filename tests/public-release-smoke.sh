@@ -27,10 +27,10 @@ done
 
 case "$action" in
   update)
-    curl -fsSL --retry 3 "$downloads/pizduk-v1.7.0/pizduk_1.7.0_amd64.deb" -o "$work/previous.deb"
-    printf '%s  %s\n' bbd7185ef4263edeb63e286653b7400d1f4b9218705179e9eebc93104e7da451 "$work/previous.deb" | sha256sum -c -
+    curl -fsSL --retry 3 "$downloads/pizduk-v1.8.2/pizduk_1.8.2_amd64.deb" -o "$work/previous.deb"
+    printf '%s  %s\n' 7bbe98bc6774e9ed02e561e7b4a78b255926406a383ee7ac1343893300a81cb7 "$work/previous.deb" | sha256sum -c -
     dpkg -i "$work/previous.deb"
-    pk serv version | grep -Fx 'Pizduk 1.7.0'
+    pk serv version | grep -Fx 'Pizduk 1.8.2'
     printf '%s\n' '{"request_id":"public-release-update","action":"meta.version","status":"success"}' >> /var/lib/pizduk/history.jsonl
     pk serv update
     grep -F '"request_id":"public-release-update"' /var/lib/pizduk/history.jsonl

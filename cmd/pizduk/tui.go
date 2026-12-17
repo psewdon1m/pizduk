@@ -54,6 +54,7 @@ type tuiModel struct {
 	send     func(tea.Msg)
 	registry *core.Registry
 	env      core.Environment
+	hostname string
 	test     bool
 	color    bool
 	groups   []tuiGroup
@@ -84,6 +85,7 @@ func runTUI(registry *core.Registry, env core.Environment, test bool) int {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	model := newTUI(ctx, registry, env, test)
+	model.hostname, _ = os.Hostname()
 	model.color = terminalColorEnabled(os.Stdout)
 	program := tea.NewProgram(model, tea.WithContext(ctx),
 		tea.WithInput(os.Stdin), tea.WithOutput(os.Stdout))

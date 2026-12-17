@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 1.8.3 - 2026-12-17
+
+- Add a top bar to `pk tui` with the current section, running version and
+  hostname. Highlight the selected item in blue and use white for ordinary
+  text. Keep the risk colors and use blue for separators.
+- Show the selected group or command's description above the keyboard hints.
+  Keep the selection and risk visible when the terminal gets narrower.
+- Update the README and command guide to describe the new layout.
+
 ## 1.8.2 - 2026-12-16
 
 - Add the `pk tui` and `pizduk tui` terminal menu for all ten command groups.

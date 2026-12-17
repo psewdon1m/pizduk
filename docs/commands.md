@@ -24,6 +24,12 @@ Open the menu with `pk tui` or `pizduk tui`. Choose a command group and then
 a command. Use ↑ and ↓ to move or scroll, Enter to select, and Esc to go
 back. Esc at the group menu exits.
 
+The top bar shows the current section, version and hostname. The description
+of the selected group or command appears above the navigation keys at the
+bottom. The selection and separators are blue and ordinary text is white.
+Risk labels use green for `low`, blue for `mid` and red for `high`.
+Set `NO_COLOR=1` to use the menu without colors.
+
 The menu prompts for command inputs and masks secrets. High-risk actions
 use the same confirmation plan as the CLI. It shows the current execution
 stage and elapsed time, followed by a scrollable result. Commands that edit

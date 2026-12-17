@@ -38,9 +38,10 @@ Open the terminal menu with `pk tui` or `pizduk tui`.
 pk tui
 ```
 
-The menu uses the same command groups as the CLI. Use ↑ and ↓ to
-move, Enter to select, and Esc to go back. Run `pk tui --test` to preview
-supported changes. [Terminal menu](docs/commands.md#terminal-menu)
+The menu uses the same command groups as the CLI. The top bar shows the
+current section, version and hostname. Use ↑ and ↓ to move the blue selection
+and read its description at the bottom. Enter selects and Esc goes back.
+Run `pk tui --test` to preview supported changes. [Terminal menu](docs/commands.md#terminal-menu)
 
 ```bash
 pk serv help

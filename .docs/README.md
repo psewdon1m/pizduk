@@ -6,7 +6,7 @@
 | --- | --- |
 | Install a package, upgrade an older installation or find runtime directories | [Installation and migration](../docs/installation.md) |
 | Find command groups, aliases and risk levels | [Command reference](../docs/commands.md) |
-| Open the interactive terminal menu | [Terminal menu](../docs/commands.md#terminal-menu) |
+| Navigate the terminal menu, read command descriptions or preview changes | [Terminal menu](../docs/commands.md#terminal-menu) |
 | Manage the SSH jail and IPv4 or IPv6 bans | [Fail2ban](../docs/commands.md#fail2ban) |
 | Apply or restore Micro and the two-line Bash prompt | [Terminal customization](../docs/commands.md#customization-cust) · [Micro and Bash setup](Ubuntu_Micro_and_Kali_Prompt.md) |
 | Integrate with the CLI using standard input and output | [JSON protocol](../docs/json-protocol.md) |
