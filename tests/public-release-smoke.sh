@@ -27,10 +27,10 @@ done
 
 case "$action" in
   update)
-    curl -fsSL --retry 3 "$downloads/pizduk-v1.8.2/pizduk_1.8.2_amd64.deb" -o "$work/previous.deb"
-    printf '%s  %s\n' 7bbe98bc6774e9ed02e561e7b4a78b255926406a383ee7ac1343893300a81cb7 "$work/previous.deb" | sha256sum -c -
+    curl -fsSL --retry 3 "$downloads/pizduk-v1.8.4/pizduk_1.8.4_amd64.deb" -o "$work/previous.deb"
+    printf '%s  %s\n' fe79278003ba6c1fc5b764cc43b55689f1e9227edefc2022e4083a94743974e5 "$work/previous.deb" | sha256sum -c -
     dpkg -i "$work/previous.deb"
-    pk serv version | grep -Fx 'Pizduk 1.8.2'
+    pk serv version | grep -Fx 'Pizduk 1.8.4'
     printf '%s\n' '{"request_id":"public-release-update","action":"meta.version","status":"success"}' >> /var/lib/pizduk/history.jsonl
     pk serv update
     grep -F '"request_id":"public-release-update"' /var/lib/pizduk/history.jsonl
@@ -49,6 +49,9 @@ pk serv help | grep -Fx '  pizduk tui [--test]'
 pk serv help cust editor | grep -F 'Usage: pizduk customization editor micro'
 pk serv help cust prompt | grep -F 'Usage: pizduk customization prompt kali'
 pk serv help fw fail2ban banlist | grep -Fx 'Usage: pizduk firewall fail2ban banlist [jail]'
+pk serv help usr add ssh | grep -Fx 'Usage: pizduk users add ssh [username] [public-key]'
+pk serv help sys ssh password off | grep -Fx 'Usage: pizduk system ssh password off'
+pk usr status | grep -E '^User +UID +Root +Sudo +SSH$'
 pk fw fail2ban status | grep -Fx 'Fail2ban is not installed'
 if pk tui </dev/null >"$work/tui.log" 2>&1; then
   exit 1

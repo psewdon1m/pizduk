@@ -98,6 +98,30 @@ inputs are `user` and `root_only`. Configuration backups are stored in
 - `pizduk system make_it_ready [--test]`
 - `pizduk system mir [--test]` (alias for `make_it_ready`)
 - `pizduk system reboot [--test]`
+- `pizduk system ssh password off [--test]`
+
+### SSH password authentication
+
+Run `sudo pk sys ssh password off`, or choose `system → ssh password off` in
+`sudo pk tui`. Approve the high-risk action to disable password and
+keyboard-interactive authentication on the system OpenSSH service. Use
+`--test` to preview the plan.
+
+The precheck looks for an existing direct public key in the configured
+`AuthorizedKeysFile` paths. The account must be eligible for a shell login and
+must be root or have sudo access to a root shell. Keys added before Pizduk
+count. Pizduk checks shell and account state, the effective OpenSSH settings,
+the key algorithm and file access.
+
+The command uses the standard Ubuntu `ssh.service`. It stops when an enabling
+password `Match` rule, a connection-specific access policy or custom daemon
+options prevent a safe global change. Keep a working SSH session open and
+verify a new key-based login from your client. This also checks possession of
+the corresponding private key and any external login policy.
+
+Pizduk validates the staged configuration, saves a backup in the runtime
+`backups` directory and reloads OpenSSH. It restores the previous
+configuration if reload fails. [OpenSSH settings](https://man.openbsd.org/sshd_config)
 
 `make_it_ready` and `mir` also install Fail2ban, configure an SSH jail for the
 ports declared by OpenSSH, validate the configuration, and enable the service.
@@ -265,9 +289,27 @@ and the Pizduk Certbot renewal hooks. Let's Encrypt certificates under
 
 ## Users (`usr`)
 
+- `pizduk users status`
 - `pizduk users add [username] [--test]`
+- `pizduk users add ssh [username] [public-key] [--test]`
 - `pizduk users delete [username] [--test]`
 - `pizduk users password_change [username] [--test]`
+
+`sudo pk usr status` lists local accounts by name and UID. It marks root and
+shows sudo as `admin` (root shell), `limited`, `none` or `unknown`. The SSH
+column reports direct keys and configured authentication methods when they
+can be checked. `unverified` and `unknown` indicate settings or credentials
+requiring further verification. The SSH service state appears above the list.
+
+Run `sudo pk usr add ssh`, choose an account and paste a single OpenSSH public
+key. In `sudo pk tui`, select `users → add ssh`, choose the user with the
+arrow keys and submit the key with Enter. Pizduk uses the account's home
+directory and writes `~/.ssh/authorized_keys` with the account's ownership,
+directory mode `0700` and file mode `0600`. Repeating a key preserves its
+existing entry and options.
+
+If you create an account literally named `ssh`, use the existing
+`pk user add ssh` spelling for account creation.
 
 ## Certification (`cert`)
 

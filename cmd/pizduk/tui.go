@@ -126,7 +126,15 @@ func (m *tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.key(msg)
 	case tea.PasteMsg:
 		if (m.screen == tuiInputs || m.screen == tuiApproval) && len(m.choices) == 0 {
-			m.insertText(msg.Content)
+			text := msg.Content
+			if m.fields[m.fieldIndex].spec.Name == "public_key" {
+				text = strings.TrimSpace(text)
+				if strings.ContainsAny(text, "\r\n") || len(text)+len(string(m.value)) > 4096 {
+					m.inputError = "Paste one OpenSSH public key (up to 4096 bytes)."
+					break
+				}
+			}
+			m.insertText(text)
 		}
 	case tuiProgress:
 		if msg.Total > 0 {
@@ -215,7 +223,9 @@ func (m *tuiModel) selectCommand(scenario core.Scenario) tea.Cmd {
 	m.request = core.Request{Action: scenario.ID, RequestID: core.NewRequestID(),
 		Test: m.test, Source: "tui", Inputs: make(map[string]interface{})}
 	for _, input := range scenario.Inputs {
-		m.fields = append(m.fields, tuiField{spec: input})
+		if !input.Dynamic {
+			m.fields = append(m.fields, tuiField{spec: input})
+		}
 	}
 	if len(m.fields) == 0 {
 		return m.execute()

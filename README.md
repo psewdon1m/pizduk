@@ -63,7 +63,7 @@ mode requires explicit confirmation. Set `NO_COLOR=1` to disable terminal colors
 | `customization` | `cust` | `pk cust prompt kali --test` |
 | `emergency` | `emrg` | `pk emrg audit` |
 | `xray` | `xray` | `pk xray ip status` |
-| `users` | `usr` | `pk serv help usr add` |
+| `users` | `usr` | `sudo pk usr status` |
 | `nginx` | `ngnx`, `ngnix` | `pk ngnx status` |
 
 Use `sudo pk fw fail2ban on` to enable Fail2ban with the SSH profile also used
@@ -71,6 +71,11 @@ by `pk sys mir`. The group includes `off`, `status`, `banlist` (alias `bans`),
 `reload`, and `unban`. The customization group applies and restores Micro
 settings and the two-line Kali-style Bash prompt.
 [Fail2ban commands](docs/commands.md#fail2ban) · [Terminal customization](docs/commands.md#customization-cust) · [Full command reference](docs/commands.md)
+
+Use `sudo pk usr status` to review local accounts and their access, and
+`sudo pk usr add ssh` to install a public key. `sudo pk sys ssh password off`
+disables SSH password-based access after checking for an administrator's key.
+[Users](docs/commands.md#users-usr) · [SSH password authentication](docs/commands.md#ssh-password-authentication)
 
 ## Machine mode
 

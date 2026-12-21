@@ -181,7 +181,8 @@ for baseline in \
   '1.5.0:79a10c6d474f1a61adedefa6957e27ea0f78d3a6b2c4190a5c89b43eee1e4074' \
   '1.6.0:79c778c8dc4ab7f2c2ff8ef045b152c0a115284ddb7f57aaf11dcb8ef506ff03' \
   '1.7.0:bbd7185ef4263edeb63e286653b7400d1f4b9218705179e9eebc93104e7da451' \
-  '1.8.2:7bbe98bc6774e9ed02e561e7b4a78b255926406a383ee7ac1343893300a81cb7'; do
+  '1.8.2:7bbe98bc6774e9ed02e561e7b4a78b255926406a383ee7ac1343893300a81cb7' \
+  '1.8.4:fe79278003ba6c1fc5b764cc43b55689f1e9227edefc2022e4083a94743974e5'; do
   baseline_version=${baseline%%:*}
   baseline_sha=${baseline#*:}
   if ! dpkg --compare-versions "$version" gt "$baseline_version"; then

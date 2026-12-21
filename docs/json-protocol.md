@@ -36,6 +36,15 @@ and `unban` actions accept an optional `jail`, which defaults to `sshd`.
 `unban` also requires `ip`, a single IPv4 or IPv6 address.
 [Fail2ban command reference](commands.md#fail2ban)
 
+`user.status` returns `data.users` with `username`, `uid`, `root`,
+`sudo` and `ssh` per local account and `data.ssh_service` for the service
+state. Run with administrative privileges to check protected access settings.
+`user.ssh_key_add` takes `username` and `public_key`. Omitted values are
+returned as `input_required`, beginning with available users. Successful
+requests report the key's fingerprint.
+`system.ssh_password_off` takes no inputs and uses the high-risk approval
+flow. [SSH access checks](commands.md#ssh-password-authentication)
+
 ## Successful test plan
 
 A successful dry run of a change returns `status: "success"` with process

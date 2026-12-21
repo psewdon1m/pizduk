@@ -20,7 +20,7 @@ snapshot download fails. [Ubuntu Snapshot Service](https://snapshot.ubuntu.com/)
 The release workflow runs `final-migration-smoke.sh` in disposable Ubuntu
 22.04, 24.04 and 26.04 containers against the exact built artifacts. The smoke
 test checks fresh installation, the package replacement from published 1.4.0,
-ordinary upgrades from published 1.5.0, 1.6.0, 1.7.0 and 1.8.2, lock handoff,
+ordinary upgrades from published 1.5.0, 1.6.0, 1.7.0, 1.8.2 and 1.8.4, lock handoff,
 preserved history and recovery state, JSON, update and repair. It exercises
 the installed `pk` command, grouped help and the release-channel check against
 a local manifest.
@@ -46,6 +46,11 @@ pseudoterminal on Ubuntu 24.04. It verifies the top bar, selection colors,
 descriptions, navigation, execution stages, editor handoff, high-risk
 cancellation and dry runs.
 
+`ssh-access-smoke.py` runs the installed package against a separate OpenSSH
+daemon on loopback. It checks user status, key enrollment through CLI and TUI,
+the administrator guard, approval, rollback, a retained connection, and fresh
+key and password login attempts after the change.
+
 After publication, `public-release-smoke.sh` verifies a clean installation and
-an update from the public 1.8.2 package through the published discovery channel.
+an update from the public 1.8.4 package through the published discovery channel.
 

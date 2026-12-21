@@ -199,6 +199,12 @@ func addMeta(r *core.Registry, version string, protocolVersion string, buildID s
 
 func addSystem(r *core.Registry) {
 	addCLI(r, core.Scenario{
+		ID: "system.ssh_password_off", APIVersion: 1, CLIPath: []string{"system", "ssh", "password", "off"},
+		Usage: "pizduk system ssh password off", Title: "Disable SSH password authentication",
+		Description: "Verify an existing SSH key for an administrator before disabling password and keyboard-interactive authentication.",
+		Risk:        core.RiskDangerous, Handler: sshPasswordOff, Steps: sshPasswordOffSteps,
+	})
+	addCLI(r, core.Scenario{
 		ID:         "system.init",
 		APIVersion: 1,
 		CLIPath:    []string{"service", "init"},
@@ -438,6 +444,20 @@ func addXray(r *core.Registry) {
 }
 
 func addUsers(r *core.Registry) {
+	addCLI(r, core.Scenario{
+		ID: "user.status", APIVersion: 1, CLIPath: []string{"users", "status"},
+		Usage: "pizduk users status", Title: "List local users and their sudo and SSH access",
+		Risk: core.RiskRead, ReadOnly: true, Handler: userStatus,
+	})
+	addCLI(r, core.Scenario{
+		ID: "user.ssh_key_add", APIVersion: 1, CLIPath: []string{"users", "add", "ssh"},
+		Usage: "pizduk users add ssh [username] [public-key]", Title: "Add an SSH public key to an existing user",
+		Risk: core.RiskChange, Handler: userSSHKeyAdd, Steps: sshKeyAddSteps,
+		Inputs: []core.InputSpec{
+			{Name: "username", Position: 1, Type: core.InputString, Dynamic: true},
+			{Name: "public_key", Position: 2, Type: core.InputString, Dynamic: true},
+		},
+	})
 	username := core.InputSpec{Name: "username", Position: 1, Type: core.InputString, Required: true, Prompt: "Which username should be used?"}
 	password := core.InputSpec{Name: "password", Position: 2, Type: core.InputSecret, Required: true, Secret: true, Prompt: "Enter the password securely"}
 	addCLI(r, hostScenario("user.add", []string{"users", "add"}, "pizduk users add [username]", "Create a local user", core.RiskChange, nil, userAdd, username, password, core.InputSpec{Name: "sudo", Position: 3, Type: core.InputBoolean, Default: false}), "user add")

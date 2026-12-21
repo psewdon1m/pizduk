@@ -8,6 +8,7 @@
 | Find command groups, aliases and risk levels | [Command reference](../docs/commands.md) |
 | Navigate the terminal menu, read command descriptions or preview changes | [Terminal menu](../docs/commands.md#terminal-menu) |
 | Manage the SSH jail and IPv4 or IPv6 bans | [Fail2ban](../docs/commands.md#fail2ban) |
+| Inspect local users, add a public key or disable SSH password authentication | [Users](../docs/commands.md#users-usr) · [SSH password authentication](../docs/commands.md#ssh-password-authentication) |
 | Apply or restore Micro and the two-line Bash prompt | [Terminal customization](../docs/commands.md#customization-cust) · [Micro and Bash setup](Ubuntu_Micro_and_Kali_Prompt.md) |
 | Integrate with the CLI using standard input and output | [JSON protocol](../docs/json-protocol.md) |
 | Configure the shared host web server | [Nginx](../docs/nginx.md) |

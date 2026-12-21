@@ -98,14 +98,28 @@ jobs:
         run: |
           docker run --rm \
             --mount "type=bind,source=$PWD/release-artifacts/pizduk_${RELEASE_VERSION}_amd64.deb,target=/candidate.deb,readonly" \
-            --mount "type=bind,source=$PWD/tests/tui-smoke.py,target=/smoke.py,readonly" \
+            --mount "type=bind,source=$PWD/tests,target=/tests,readonly" \
             pizduk-release-ubuntu:24.04 sh -ec '
               export DEBIAN_FRONTEND=noninteractive
               apt-get -qq update
               apt-get -qq install -y --no-install-recommends python3
               dpkg -i /candidate.deb
               test -s /usr/share/doc/pizduk/copyright
-              python3 /smoke.py
+              python3 /tests/tui-smoke.py
+            '
+      - name: Verify SSH access management
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          docker run --rm \
+            --mount "type=bind,source=$PWD/release-artifacts/pizduk_${RELEASE_VERSION}_amd64.deb,target=/candidate.deb,readonly" \
+            --mount "type=bind,source=$PWD/tests,target=/tests,readonly" \
+            pizduk-release-ubuntu:24.04 sh -ec '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get -qq update
+              apt-get -qq install -y --no-install-recommends openssh-server sudo python3
+              dpkg -i /candidate.deb
+              python3 /tests/ssh-access-smoke.py
             '
       - uses: actions/attest-build-provenance@v3
         with:

@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"text/tabwriter"
 	"time"
 	"unicode/utf8"
 
@@ -25,7 +26,7 @@ import (
 )
 
 var (
-	version         = "1.8.4"
+	version         = "1.9.0"
 	protocolVersion = "1"
 	buildID         = "source"
 )
@@ -726,6 +727,8 @@ func printResultWithColor(w io.Writer, result core.Result, color bool) {
 			printIPStatus(w, result.Data, color)
 		} else if result.Action == "cert.status" && result.Status == core.StatusSuccess {
 			printCertificateStatus(w, result.Data, color)
+		} else if result.Action == "user.status" && result.Status == core.StatusSuccess {
+			printUserAccess(w, result.Data)
 		} else {
 			printHumanDataWithColor(w, result.Data, 0, color)
 		}
@@ -746,6 +749,17 @@ func printResultWithColor(w io.Writer, result core.Result, color bool) {
 	if result.DurationMS > 0 {
 		fmt.Fprintf(w, "Duration: %s\n", time.Duration(result.DurationMS)*time.Millisecond)
 	}
+}
+
+func printUserAccess(w io.Writer, data map[string]interface{}) {
+	fmt.Fprintf(w, "SSH service: %s\n", data["ssh_service"])
+	table := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(table, "User\tUID\tRoot\tSudo\tSSH")
+	users, _ := data["users"].([]scenarios.UserAccessStatus)
+	for _, user := range users {
+		fmt.Fprintf(table, "%s\t%d\t%t\t%s\t%s\n", user.Username, user.UID, user.Root, user.Sudo, user.SSH)
+	}
+	_ = table.Flush()
 }
 
 func printIPStatus(w io.Writer, data map[string]interface{}, color bool) {

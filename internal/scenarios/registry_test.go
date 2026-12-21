@@ -21,6 +21,7 @@ func TestProductionCLICommandGroups(t *testing.T) {
 		}},
 		{"system", "sys", map[string]string{
 			"make_it_ready": "system.make_ready", "reboot": "system.reboot", "status": "system.info",
+			"ssh password off": "system.ssh_password_off",
 		}},
 		{"certification", "cert", map[string]string{
 			"status": "cert.status", "new": "cert.new", "cp": "cert.copy", "delete": "cert.delete",
@@ -50,6 +51,7 @@ func TestProductionCLICommandGroups(t *testing.T) {
 		}},
 		{"users", "usr", map[string]string{
 			"add": "user.add", "delete": "user.delete", "password_change": "user.password_change",
+			"add ssh": "user.ssh_key_add", "status": "user.status",
 		}},
 		{"nginx", "ngnx ngnix", map[string]string{
 			"install": "nginx.install", "uninstall": "nginx.uninstall", "conf": "nginx.config_edit",

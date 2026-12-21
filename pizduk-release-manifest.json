@@ -1,18 +1,18 @@
 {
   "schema_version": 1,
   "product": "pizduk",
-  "version": "1.8.4",
+  "version": "1.9.0",
   "repository": {
     "url": "https://github.com/psewdon1m/pizduk",
-    "ref": "pizduk-v1.8.4",
+    "ref": "pizduk-v1.9.0",
     "path": "."
   },
   "installer": {
-    "url": "https://github.com/psewdon1m/pizduk/releases/download/pizduk-v1.8.4/install.sh",
+    "url": "https://github.com/psewdon1m/pizduk/releases/download/pizduk-v1.9.0/install.sh",
     "sha256": "replace-at-release-time"
   },
   "package": {
-    "url": "https://github.com/psewdon1m/pizduk/releases/download/pizduk-v1.8.4/pizduk_1.8.4_amd64.deb",
+    "url": "https://github.com/psewdon1m/pizduk/releases/download/pizduk-v1.9.0/pizduk_1.9.0_amd64.deb",
     "sha256": "replace-at-release-time"
   }
 }

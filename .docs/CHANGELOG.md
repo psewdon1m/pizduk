@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 1.9.0 - 2026-12-21
+
+- Add SSH public keys to existing users with `pk users add ssh`, in the CLI and TUI.
+- Add `pk system ssh password off` to disable password and keyboard-interactive
+  SSH authentication after verifying an existing key for a local administrator.
+  The command validates the configuration, backs it up and rolls back on reload failure.
+- Add `pk users status` to show local users, root, sudo and configured SSH access.
+
 ## 1.8.4 - 2026-12-17
 
 - Add a top bar to `pk tui` with the current section, running version and

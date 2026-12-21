@@ -68,6 +68,7 @@ type InputSpec struct {
 	Values   []string    `json:"values,omitempty"`
 	Default  interface{} `json:"default,omitempty"`
 	Secret   bool        `json:"secret,omitempty"`
+	Dynamic  bool        `json:"-"`
 }
 
 type StepSpec struct {
